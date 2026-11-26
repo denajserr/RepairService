@@ -38,7 +38,8 @@ namespace RepairService
                         Console.WriteLine("Перегляд заявок буде реалізовано в секції 3.");
                         break;
                     case "2":
-                        Console.WriteLine("Додавання заявки буде реалізовано в секції 2.");
+                        AddRequest(ids, clients, devices, faults, accepted,
+                            delivered, costs, statusIds, ref count, ref nextId, Capacity);
                         break;
                     case "3":
                         Console.WriteLine("Приклади заявок буде додано в секції 4.");
@@ -73,6 +74,107 @@ namespace RepairService
             Console.WriteLine("4 — середній термін ремонту за пристроями");
             Console.WriteLine("0 — вихід");
             Console.Write("Ваш вибір: ");
+        }
+
+        static void AddRequest(int[] ids, string[] clients, string[] devices,
+            string[] faults, DateTime[] accepted, DateTime[] delivered,
+            double[] costs, int[] statusIds, ref int count, ref int nextId, int capacity)
+        {
+            if (count >= capacity || count >= ids.Length)
+            {
+                Console.WriteLine("Сховище заявок заповнене.");
+                return;
+            }
+
+            string client = ReadText("Клієнт: ");
+            string device = ReadText("Пристрій: ");
+            string fault = ReadText("Несправність: ");
+            DateTime acceptedDate = ReadDate("Дата прийому (дд.мм.рррр): ", false);
+            DateTime deliveredDate = ReadDate(
+                "Дата видачі (дд.мм.рррр; Enter — ремонт ще триває): ", true);
+
+            while (deliveredDate != DateTime.MinValue && deliveredDate < acceptedDate)
+            {
+                Console.WriteLine("Дата видачі не може бути раніше дати прийому.");
+                deliveredDate = ReadDate(
+                    "Дата видачі (дд.мм.рррр; Enter — ремонт ще триває): ", true);
+            }
+
+            double cost = ReadDouble("Вартість (0–1000000 грн): ", 0, 1000000);
+            int statusId = ReadInt("Код статусу (1–4): ", 1, 4);
+
+            // Записуємо заявку лише після перевірки всіх введених полів.
+            ids[count] = nextId;
+            clients[count] = client;
+            devices[count] = device;
+            faults[count] = fault;
+            accepted[count] = acceptedDate;
+            delivered[count] = deliveredDate;
+            costs[count] = cost;
+            statusIds[count] = statusId;
+            count++;
+            nextId++;
+
+            Console.WriteLine($"Додано заявку №{ids[count - 1]}.");
+        }
+
+        static string ReadText(string prompt)
+        {
+            while (true)
+            {
+                Console.Write(prompt);
+                string value = Console.ReadLine();
+                if (!string.IsNullOrWhiteSpace(value))
+                    return value.Trim();
+
+                Console.WriteLine("Поле не може бути порожнім.");
+            }
+        }
+
+        static DateTime ReadDate(string prompt, bool allowEmpty)
+        {
+            while (true)
+            {
+                Console.Write(prompt);
+                string input = Console.ReadLine();
+                if (allowEmpty && string.IsNullOrWhiteSpace(input))
+                    return DateTime.MinValue;
+
+                if (DateTime.TryParseExact(input, "dd.MM.yyyy",
+                        CultureInfo.InvariantCulture, DateTimeStyles.None, out DateTime date))
+                    return date;
+
+                Console.WriteLine("Введіть дату у форматі дд.мм.рррр.");
+            }
+        }
+
+        static double ReadDouble(string prompt, double min, double max)
+        {
+            while (true)
+            {
+                Console.Write(prompt);
+                string input = Console.ReadLine();
+                if (double.TryParse(input, NumberStyles.Float,
+                        CultureInfo.CurrentCulture, out double value)
+                    && !double.IsNaN(value) && !double.IsInfinity(value)
+                    && value >= min && value <= max)
+                    return value;
+
+                Console.WriteLine($"Введіть число від {min:F0} до {max:F0}.");
+            }
+        }
+
+        static int ReadInt(string prompt, int min, int max)
+        {
+            while (true)
+            {
+                Console.Write(prompt);
+                string input = Console.ReadLine();
+                if (int.TryParse(input, out int value) && value >= min && value <= max)
+                    return value;
+
+                Console.WriteLine($"Введіть ціле число від {min} до {max}.");
+            }
         }
     }
 }
