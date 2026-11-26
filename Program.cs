@@ -35,7 +35,8 @@ namespace RepairService
                 switch (choice)
                 {
                     case "1":
-                        Console.WriteLine("Перегляд заявок буде реалізовано в секції 3.");
+                        PrintRequests(ids, clients, devices, faults, accepted,
+                            delivered, costs, statusIds, count);
                         break;
                     case "2":
                         AddRequest(ids, clients, devices, faults, accepted,
@@ -74,6 +75,55 @@ namespace RepairService
             Console.WriteLine("4 — середній термін ремонту за пристроями");
             Console.WriteLine("0 — вихід");
             Console.Write("Ваш вибір: ");
+        }
+
+        static void PrintRequests(int[] ids, string[] clients, string[] devices,
+            string[] faults, DateTime[] accepted, DateTime[] delivered,
+            double[] costs, int[] statusIds, int count)
+        {
+            if (count == 0)
+            {
+                Console.WriteLine("Заявок поки немає.");
+                return;
+            }
+
+            Console.WriteLine("| №  | Клієнт            | Пристрій          | Несправність            | Прийнято   | Видано     | Вартість | Статус          |");
+            Console.WriteLine("|----|-------------------|-------------------|-------------------------|------------|------------|----------|-----------------|");
+
+            for (int i = 0; i < count; i++)
+            {
+                string deliveredText = delivered[i] == DateTime.MinValue
+                    ? "—"
+                    : delivered[i].ToString("dd.MM.yyyy");
+
+                Console.WriteLine(
+                    $"| {ids[i],2} | {Shorten(clients[i], 17),-17} | " +
+                    $"{Shorten(devices[i], 17),-17} | {Shorten(faults[i], 23),-23} | " +
+                    $"{accepted[i]:dd.MM.yyyy} | {deliveredText,-10} | " +
+                    $"{costs[i],8:F2} | {GetStatusName(statusIds[i]),-15} |");
+            }
+
+            Console.WriteLine($"Заявок: {count}.");
+        }
+
+        static string GetStatusName(int statusId)
+        {
+            switch (statusId)
+            {
+                case 1: return "Прийнято";
+                case 2: return "У ремонті";
+                case 3: return "Очікує деталь";
+                case 4: return "Видано";
+                default: return "Невідомий";
+            }
+        }
+
+        static string Shorten(string value, int maxLength)
+        {
+            if (value.Length <= maxLength)
+                return value;
+
+            return value.Substring(0, maxLength - 1) + "…";
         }
 
         static void AddRequest(int[] ids, string[] clients, string[] devices,
