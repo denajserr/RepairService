@@ -43,10 +43,11 @@ namespace RepairService
                             delivered, costs, statusIds, ref count, ref nextId, Capacity);
                         break;
                     case "3":
-                        Console.WriteLine("Приклади заявок буде додано в секції 4.");
+                        FillSampleData(ids, clients, devices, faults, accepted,
+                            delivered, costs, statusIds, ref count, ref nextId, Capacity);
                         break;
                     case "4":
-                        Console.WriteLine("Підсумок буде реалізовано в секції 4.");
+                        ShowAverageRepairTime(devices, accepted, delivered, count);
                         break;
                     case "0":
                         running = false;
@@ -166,6 +167,108 @@ namespace RepairService
             nextId++;
 
             Console.WriteLine($"Додано заявку №{ids[count - 1]}.");
+        }
+
+        static void FillSampleData(int[] ids, string[] clients, string[] devices,
+            string[] faults, DateTime[] accepted, DateTime[] delivered,
+            double[] costs, int[] statusIds, ref int count, ref int nextId, int capacity)
+        {
+            string[] sampleClients =
+                { "Олена Коваль", "Іван Петренко", "Марія Бойко", "Андрій Мельник", "Софія Шевчук", "Денис Павлюк" };
+            string[] sampleDevices =
+                { "Ноутбук", "Смартфон", "Ноутбук", "Планшет", "Смартфон", "Принтер" };
+            string[] sampleFaults =
+                { "Заміна клавіатури", "Розбитий екран", "Чищення системи", "Не заряджається", "Заміна акумулятора", "Застрягає папір" };
+            DateTime[] sampleAccepted =
+            {
+                new DateTime(2026, 11, 2), new DateTime(2026, 11, 4),
+                new DateTime(2026, 11, 5), new DateTime(2026, 11, 8),
+                new DateTime(2026, 11, 10), new DateTime(2026, 11, 12)
+            };
+            DateTime[] sampleDelivered =
+            {
+                new DateTime(2026, 11, 5), new DateTime(2026, 11, 7),
+                new DateTime(2026, 11, 9), new DateTime(2026, 11, 13),
+                new DateTime(2026, 11, 14), DateTime.MinValue
+            };
+            double[] sampleCosts = { 850, 2400, 600, 1100, 1450, 0 };
+            int[] sampleStatuses = { 4, 4, 4, 4, 4, 2 };
+
+            if (count + sampleClients.Length > capacity
+                || count + sampleClients.Length > ids.Length)
+            {
+                Console.WriteLine("Для шести прикладів у сховищі недостатньо місця.");
+                return;
+            }
+
+            for (int i = 0; i < sampleClients.Length; i++)
+            {
+                ids[count] = nextId;
+                clients[count] = sampleClients[i];
+                devices[count] = sampleDevices[i];
+                faults[count] = sampleFaults[i];
+                accepted[count] = sampleAccepted[i];
+                delivered[count] = sampleDelivered[i];
+                costs[count] = sampleCosts[i];
+                statusIds[count] = sampleStatuses[i];
+                count++;
+                nextId++;
+            }
+
+            Console.WriteLine("Додано шість прикладів заявок.");
+        }
+
+        static void ShowAverageRepairTime(string[] devices, DateTime[] accepted,
+            DateTime[] delivered, int count)
+        {
+            if (count == 0)
+            {
+                Console.WriteLine("Немає заявок для обчислення середнього терміну ремонту.");
+                return;
+            }
+
+            bool foundCompleted = false;
+            for (int i = 0; i < count; i++)
+            {
+                if (delivered[i] == DateTime.MinValue)
+                    continue;
+
+                bool alreadyShown = false;
+                for (int previous = 0; previous < i; previous++)
+                {
+                    if (delivered[previous] != DateTime.MinValue
+                        && devices[previous] == devices[i])
+                    {
+                        alreadyShown = true;
+                        break;
+                    }
+                }
+
+                if (alreadyShown)
+                    continue;
+
+                int completedCount = 0;
+                double totalDays = 0;
+                for (int j = 0; j < count; j++)
+                {
+                    if (delivered[j] != DateTime.MinValue && devices[j] == devices[i])
+                    {
+                        totalDays += (delivered[j] - accepted[j]).TotalDays;
+                        completedCount++;
+                    }
+                }
+
+                if (completedCount > 0)
+                {
+                    Console.WriteLine(
+                        $"{devices[i]}: {totalDays / completedCount:F1} дн. " +
+                        $"({completedCount} завершених заявок)");
+                    foundCompleted = true;
+                }
+            }
+
+            if (!foundCompleted)
+                Console.WriteLine("Завершених ремонтів поки немає.");
         }
 
         static string ReadText(string prompt)
