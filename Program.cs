@@ -47,7 +47,8 @@ namespace RepairService
                             delivered, costs, statusIds, count);
                         break;
                     case "4":
-                        Console.WriteLine("Редагування заявки буде реалізовано в секції 2.");
+                        EditRequest(ids, clients, devices, faults, accepted,
+                            delivered, costs, statusIds, count);
                         break;
                     case "5":
                         Console.WriteLine("Видалення заявки буде реалізовано в секції 3.");
@@ -257,6 +258,78 @@ namespace RepairService
             Console.WriteLine($"Додано заявку №{ids[count - 1]}.");
         }
 
+        static void EditRequest(int[] ids, string[] clients, string[] devices,
+            string[] faults, DateTime[] accepted, DateTime[] delivered,
+            double[] costs, int[] statusIds, int count)
+        {
+            if (count == 0)
+            {
+                Console.WriteLine("Сховище порожнє — редагувати нічого.");
+                return;
+            }
+
+            int id = ReadInt("Номер заявки для зміни: ", 1, int.MaxValue);
+            int index = FindIndexById(ids, count, id);
+            if (index == -1)
+            {
+                Console.WriteLine($"Заявки №{id} немає.");
+                return;
+            }
+
+            Console.WriteLine("Поточні дані заявки:");
+            PrintRequestsHeader();
+            PrintRequestRow(ids, clients, devices, faults, accepted,
+                delivered, costs, statusIds, index);
+            Console.WriteLine("Натисніть Enter, щоб залишити поле без змін.");
+
+            string newClient = ReadOptionalText($"Клієнт [{clients[index]}]: ", clients[index]);
+            string newDevice = ReadOptionalText($"Пристрій [{devices[index]}]: ", devices[index]);
+            string newFault = ReadOptionalText($"Несправність [{faults[index]}]: ", faults[index]);
+            DateTime newAccepted = ReadOptionalDate(
+                $"Дата прийому [{accepted[index]:dd.MM.yyyy}]: ", accepted[index]);
+            string deliveredValue = delivered[index] == DateTime.MinValue
+                ? "ремонт триває"
+                : delivered[index].ToString("dd.MM.yyyy");
+            DateTime newDelivered = ReadOptionalDate(
+                $"Дата видачі [{deliveredValue}]: ", delivered[index]);
+
+            if (newDelivered != DateTime.MinValue && newDelivered < newAccepted)
+            {
+                Console.WriteLine(
+                    "Дата видачі раніше дати прийому. Обидві дати залишено без змін.");
+                newAccepted = accepted[index];
+                newDelivered = delivered[index];
+            }
+
+            double newCost = ReadOptionalDouble(
+                $"Вартість [{costs[index]:F2}]: ", costs[index], 0, 1000000);
+            int newStatusId = ReadOptionalInt(
+                $"Код статусу [{statusIds[index]} — {GetStatusName(statusIds[index])}]: ",
+                statusIds[index], 1, 4);
+
+            // Зміни записуються разом після введення всіх нових значень.
+            clients[index] = newClient;
+            devices[index] = newDevice;
+            faults[index] = newFault;
+            accepted[index] = newAccepted;
+            delivered[index] = newDelivered;
+            costs[index] = newCost;
+            statusIds[index] = newStatusId;
+
+            Console.WriteLine($"Заявку №{id} оновлено.");
+        }
+
+        static int FindIndexById(int[] ids, int count, int id)
+        {
+            for (int i = 0; i < count; i++)
+            {
+                if (ids[i] == id)
+                    return i;
+            }
+
+            return -1;
+        }
+
         static void FillSampleData(int[] ids, string[] clients, string[] devices,
             string[] faults, DateTime[] accepted, DateTime[] delivered,
             double[] costs, int[] statusIds, ref int count, ref int nextId, int capacity)
@@ -369,6 +442,65 @@ namespace RepairService
                     return value.Trim();
 
                 Console.WriteLine("Поле не може бути порожнім.");
+            }
+        }
+
+        static string ReadOptionalText(string prompt, string currentValue)
+        {
+            Console.Write(prompt);
+            string input = Console.ReadLine();
+            return string.IsNullOrWhiteSpace(input) ? currentValue : input.Trim();
+        }
+
+        static DateTime ReadOptionalDate(string prompt, DateTime currentValue)
+        {
+            while (true)
+            {
+                Console.Write(prompt);
+                string input = Console.ReadLine();
+                if (string.IsNullOrWhiteSpace(input))
+                    return currentValue;
+
+                if (DateTime.TryParseExact(input, "dd.MM.yyyy",
+                        CultureInfo.InvariantCulture, DateTimeStyles.None, out DateTime date))
+                    return date;
+
+                Console.WriteLine("Введіть дату у форматі дд.мм.рррр або натисніть Enter.");
+            }
+        }
+
+        static double ReadOptionalDouble(string prompt, double currentValue, double min, double max)
+        {
+            while (true)
+            {
+                Console.Write(prompt);
+                string input = Console.ReadLine();
+                if (string.IsNullOrWhiteSpace(input))
+                    return currentValue;
+
+                if (double.TryParse(input, NumberStyles.Float,
+                        CultureInfo.CurrentCulture, out double value)
+                    && !double.IsNaN(value) && !double.IsInfinity(value)
+                    && value >= min && value <= max)
+                    return value;
+
+                Console.WriteLine($"Введіть число від {min:F0} до {max:F0} або натисніть Enter.");
+            }
+        }
+
+        static int ReadOptionalInt(string prompt, int currentValue, int min, int max)
+        {
+            while (true)
+            {
+                Console.Write(prompt);
+                string input = Console.ReadLine();
+                if (string.IsNullOrWhiteSpace(input))
+                    return currentValue;
+
+                if (int.TryParse(input, out int value) && value >= min && value <= max)
+                    return value;
+
+                Console.WriteLine($"Введіть ціле число від {min} до {max} або натисніть Enter.");
             }
         }
 
