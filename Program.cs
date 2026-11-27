@@ -43,10 +43,20 @@ namespace RepairService
                             delivered, costs, statusIds, ref count, ref nextId, Capacity);
                         break;
                     case "3":
+                        SearchRequests(ids, clients, devices, faults, accepted,
+                            delivered, costs, statusIds, count);
+                        break;
+                    case "4":
+                        Console.WriteLine("Редагування заявки буде реалізовано в секції 2.");
+                        break;
+                    case "5":
+                        Console.WriteLine("Видалення заявки буде реалізовано в секції 3.");
+                        break;
+                    case "6":
                         FillSampleData(ids, clients, devices, faults, accepted,
                             delivered, costs, statusIds, ref count, ref nextId, Capacity);
                         break;
-                    case "4":
+                    case "7":
                         ShowAverageRepairTime(devices, accepted, delivered, count);
                         break;
                     case "0":
@@ -72,8 +82,11 @@ namespace RepairService
             Console.WriteLine($"Заявок у сховищі: {count}. Наступний номер: {nextId}.");
             Console.WriteLine("1 — показати всі заявки");
             Console.WriteLine("2 — додати заявку");
-            Console.WriteLine("3 — заповнити прикладами");
-            Console.WriteLine("4 — середній термін ремонту за пристроями");
+            Console.WriteLine("3 — знайти заявки");
+            Console.WriteLine("4 — змінити заявку");
+            Console.WriteLine("5 — видалити заявку");
+            Console.WriteLine("6 — заповнити прикладами");
+            Console.WriteLine("7 — підсумки за заявками");
             Console.WriteLine("0 — вихід");
             Console.Write("Ваш вибір: ");
         }
@@ -88,23 +101,98 @@ namespace RepairService
                 return;
             }
 
-            Console.WriteLine("| №  | Клієнт            | Пристрій          | Несправність            | Прийнято   | Видано     | Вартість | Статус          |");
-            Console.WriteLine("|----|-------------------|-------------------|-------------------------|------------|------------|----------|-----------------|");
+            PrintRequestsHeader();
 
             for (int i = 0; i < count; i++)
-            {
-                string deliveredText = delivered[i] == DateTime.MinValue
-                    ? "—"
-                    : delivered[i].ToString("dd.MM.yyyy");
-
-                Console.WriteLine(
-                    $"| {ids[i],2} | {Shorten(clients[i], 17),-17} | " +
-                    $"{Shorten(devices[i], 17),-17} | {Shorten(faults[i], 23),-23} | " +
-                    $"{accepted[i]:dd.MM.yyyy} | {deliveredText,-10} | " +
-                    $"{costs[i],8:F2} | {GetStatusName(statusIds[i]),-15} |");
-            }
+                PrintRequestRow(ids, clients, devices, faults, accepted, delivered,
+                    costs, statusIds, i);
 
             Console.WriteLine($"Заявок: {count}.");
+        }
+
+        static void PrintRequestsHeader()
+        {
+            Console.WriteLine("| №  | Клієнт            | Пристрій          | Несправність            | Прийнято   | Видано     | Вартість | Статус          |");
+            Console.WriteLine("|----|-------------------|-------------------|-------------------------|------------|------------|----------|-----------------|");
+        }
+
+        static void PrintRequestRow(int[] ids, string[] clients, string[] devices,
+            string[] faults, DateTime[] accepted, DateTime[] delivered,
+            double[] costs, int[] statusIds, int index)
+        {
+            string deliveredText = delivered[index] == DateTime.MinValue
+                ? "—"
+                : delivered[index].ToString("dd.MM.yyyy");
+
+            Console.WriteLine(
+                $"| {ids[index],2} | {Shorten(clients[index], 17),-17} | " +
+                $"{Shorten(devices[index], 17),-17} | {Shorten(faults[index], 23),-23} | " +
+                $"{accepted[index]:dd.MM.yyyy} | {deliveredText,-10} | " +
+                $"{costs[index],8:F2} | {GetStatusName(statusIds[index]),-15} |");
+        }
+
+        static void SearchRequests(int[] ids, string[] clients, string[] devices,
+            string[] faults, DateTime[] accepted, DateTime[] delivered,
+            double[] costs, int[] statusIds, int count)
+        {
+            if (count == 0)
+            {
+                Console.WriteLine("Сховище порожнє — шукати нічого.");
+                return;
+            }
+
+            Console.WriteLine("1 — пошук за частиною тексту");
+            Console.WriteLine("2 — пошук за діапазоном вартості");
+            int searchType = ReadInt("Оберіть спосіб пошуку: ", 1, 2);
+
+            int foundCount = 0;
+            if (searchType == 1)
+            {
+                string query = ReadText("Введіть частину імені клієнта, пристрою або несправності: ");
+                for (int i = 0; i < count; i++)
+                {
+                    if (clients[i].Contains(query)
+                        || devices[i].Contains(query)
+                        || faults[i].Contains(query))
+                    {
+                        if (foundCount == 0)
+                            PrintRequestsHeader();
+                        PrintRequestRow(ids, clients, devices, faults, accepted,
+                            delivered, costs, statusIds, i);
+                        foundCount++;
+                    }
+                }
+            }
+            else
+            {
+                double from;
+                double to;
+                do
+                {
+                    from = ReadDouble("Мінімальна вартість (0–1000000 грн): ", 0, 1000000);
+                    to = ReadDouble("Максимальна вартість (0–1000000 грн): ", 0, 1000000);
+                    if (from > to)
+                        Console.WriteLine("Нижня межа не може бути більшою за верхню.");
+                }
+                while (from > to);
+
+                for (int i = 0; i < count; i++)
+                {
+                    if (costs[i] >= from && costs[i] <= to)
+                    {
+                        if (foundCount == 0)
+                            PrintRequestsHeader();
+                        PrintRequestRow(ids, clients, devices, faults, accepted,
+                            delivered, costs, statusIds, i);
+                        foundCount++;
+                    }
+                }
+            }
+
+            if (foundCount == 0)
+                Console.WriteLine("Заявок за заданою умовою не знайдено.");
+            else
+                Console.WriteLine($"Знайдено заявок: {foundCount}.");
         }
 
         static string GetStatusName(int statusId)
