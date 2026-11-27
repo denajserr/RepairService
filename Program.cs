@@ -440,7 +440,9 @@ namespace RepairService
                 return;
             }
 
+            Console.WriteLine("=== ПІДСУМКИ ЗА ЗАЯВКАМИ ===");
             Console.WriteLine($"Кількість заявок: {recordsCount}");
+            Console.WriteLine();
             Console.WriteLine("Середній термін ремонту за типами пристроїв:");
             if (groupedDeviceCount == 0)
             {
@@ -448,17 +450,24 @@ namespace RepairService
             }
             else
             {
+                Console.WriteLine("| Пристрій          | Середній термін | Завершено | ");
+                Console.WriteLine("|-------------------|-----------------|-----------|");
                 for (int i = 0; i < groupedDeviceCount; i++)
                 {
                     Console.WriteLine(
-                        $"{groupedDevices[i]}: {averageRepairDays[i]:F1} дн. " +
-                        $"({completedByDevice[i]} завершених заявок)");
+                        $"| {Shorten(groupedDevices[i], 17),-17} | " +
+                        $"{averageRepairDays[i],11:F1} дн. | " +
+                        $"{completedByDevice[i],9} | ");
                 }
             }
 
-            Console.WriteLine($"Найменша вартість: {minCost:F2} грн, заявка №{minCostId}.");
-            Console.WriteLine($"Найбільша вартість: {maxCost:F2} грн, заявка №{maxCostId}.");
-            Console.WriteLine($"Середня вартість: {averageCost:F2} грн.");
+            Console.WriteLine();
+            Console.WriteLine("Вартість заявок:");
+            Console.WriteLine("| Показник          | Сума, грн | № заявки |");
+            Console.WriteLine("|-------------------|-----------|----------|");
+            Console.WriteLine($"| Найменша          | {minCost,9:F2} | {minCostId,8} |");
+            Console.WriteLine($"| Найбільша         | {maxCost,9:F2} | {maxCostId,8} |");
+            Console.WriteLine($"| Середня           | {averageCost,9:F2} |        — |");
         }
 
         static bool CalculateSummary(int[] ids, string[] devices,
