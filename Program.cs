@@ -51,7 +51,8 @@ namespace RepairService
                             delivered, costs, statusIds, count);
                         break;
                     case "5":
-                        Console.WriteLine("Видалення заявки буде реалізовано в секції 3.");
+                        DeleteRequest(ids, clients, devices, faults, accepted,
+                            delivered, costs, statusIds, ref count);
                         break;
                     case "6":
                         FillSampleData(ids, clients, devices, faults, accepted,
@@ -328,6 +329,53 @@ namespace RepairService
             }
 
             return -1;
+        }
+
+        static void DeleteRequest(int[] ids, string[] clients, string[] devices,
+            string[] faults, DateTime[] accepted, DateTime[] delivered,
+            double[] costs, int[] statusIds, ref int count)
+        {
+            if (count == 0)
+            {
+                Console.WriteLine("Сховище порожнє — видаляти нічого.");
+                return;
+            }
+
+            int id = ReadInt("Номер заявки для видалення: ", 1, int.MaxValue);
+            int index = FindIndexById(ids, count, id);
+            if (index == -1)
+            {
+                Console.WriteLine($"Заявки №{id} немає.");
+                return;
+            }
+
+            Console.WriteLine("Заявку буде видалено:");
+            PrintRequestsHeader();
+            PrintRequestRow(ids, clients, devices, faults, accepted,
+                delivered, costs, statusIds, index);
+            Console.Write($"Справді видалити заявку №{id}? (так/ні): ");
+            string confirmation = Console.ReadLine();
+            if (!string.Equals(confirmation?.Trim(), "так", StringComparison.OrdinalIgnoreCase))
+            {
+                Console.WriteLine("Видалення скасовано.");
+                return;
+            }
+
+            // Зсуваємо кожне поле, щоб записи залишалися вирівняними за індексами.
+            for (int i = index; i < count - 1; i++)
+            {
+                ids[i] = ids[i + 1];
+                clients[i] = clients[i + 1];
+                devices[i] = devices[i + 1];
+                faults[i] = faults[i + 1];
+                accepted[i] = accepted[i + 1];
+                delivered[i] = delivered[i + 1];
+                costs[i] = costs[i + 1];
+                statusIds[i] = statusIds[i + 1];
+            }
+
+            count--;
+            Console.WriteLine($"Заявку №{id} видалено. Залишилося записів: {count}.");
         }
 
         static void FillSampleData(int[] ids, string[] clients, string[] devices,
