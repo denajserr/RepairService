@@ -59,7 +59,7 @@ namespace RepairService
                             delivered, costs, statusIds, ref count, ref nextId, Capacity);
                         break;
                     case "7":
-                        ShowAverageRepairTime(devices, accepted, delivered, count);
+                        ShowSummary(ids, devices, accepted, delivered, costs, count);
                         break;
                     case "0":
                         running = false;
@@ -427,57 +427,110 @@ namespace RepairService
             Console.WriteLine("Додано шість прикладів заявок.");
         }
 
-        static void ShowAverageRepairTime(string[] devices, DateTime[] accepted,
-            DateTime[] delivered, int count)
+        static void ShowSummary(int[] ids, string[] devices, DateTime[] accepted,
+            DateTime[] delivered, double[] costs, int count)
         {
-            if (count == 0)
+            if (!CalculateSummary(ids, devices, accepted, delivered, costs, count,
+                    out int recordsCount, out double minCost, out int minCostId,
+                    out double maxCost, out int maxCostId, out double averageCost,
+                    out string[] groupedDevices, out double[] averageRepairDays,
+                    out int[] completedByDevice, out int groupedDeviceCount))
             {
-                Console.WriteLine("Немає заявок для обчислення середнього терміну ремонту.");
+                Console.WriteLine("Сховище порожнє — підсумки обчислити неможливо.");
                 return;
             }
 
-            bool foundCompleted = false;
-            for (int i = 0; i < count; i++)
+            Console.WriteLine($"Кількість заявок: {recordsCount}");
+            Console.WriteLine("Середній термін ремонту за типами пристроїв:");
+            if (groupedDeviceCount == 0)
             {
-                if (delivered[i] == DateTime.MinValue)
-                    continue;
-
-                bool alreadyShown = false;
-                for (int previous = 0; previous < i; previous++)
-                {
-                    if (delivered[previous] != DateTime.MinValue
-                        && devices[previous] == devices[i])
-                    {
-                        alreadyShown = true;
-                        break;
-                    }
-                }
-
-                if (alreadyShown)
-                    continue;
-
-                int completedCount = 0;
-                double totalDays = 0;
-                for (int j = 0; j < count; j++)
-                {
-                    if (delivered[j] != DateTime.MinValue && devices[j] == devices[i])
-                    {
-                        totalDays += (delivered[j] - accepted[j]).TotalDays;
-                        completedCount++;
-                    }
-                }
-
-                if (completedCount > 0)
+                Console.WriteLine("Завершених ремонтів поки немає.");
+            }
+            else
+            {
+                for (int i = 0; i < groupedDeviceCount; i++)
                 {
                     Console.WriteLine(
-                        $"{devices[i]}: {totalDays / completedCount:F1} дн. " +
-                        $"({completedCount} завершених заявок)");
-                    foundCompleted = true;
+                        $"{groupedDevices[i]}: {averageRepairDays[i]:F1} дн. " +
+                        $"({completedByDevice[i]} завершених заявок)");
                 }
             }
 
-            if (!foundCompleted)
-                Console.WriteLine("Завершених ремонтів поки немає.");
+            Console.WriteLine($"Найменша вартість: {minCost:F2} грн, заявка №{minCostId}.");
+            Console.WriteLine($"Найбільша вартість: {maxCost:F2} грн, заявка №{maxCostId}.");
+            Console.WriteLine($"Середня вартість: {averageCost:F2} грн.");
+        }
+
+        static bool CalculateSummary(int[] ids, string[] devices,
+            DateTime[] accepted, DateTime[] delivered, double[] costs, int count,
+            out int recordsCount, out double minCost, out int minCostId,
+            out double maxCost, out int maxCostId, out double averageCost,
+            out string[] groupedDevices, out double[] averageRepairDays,
+            out int[] completedByDevice, out int groupedDeviceCount)
+        {
+            recordsCount = count;
+            minCost = 0;
+            minCostId = -1;
+            maxCost = 0;
+            maxCostId = -1;
+            averageCost = 0;
+            groupedDevices = new string[0];
+            averageRepairDays = new double[0];
+            completedByDevice = new int[0];
+            groupedDeviceCount = 0;
+
+            if (count <= 0)
+                return false;
+
+            minCost = costs[0];
+            minCostId = ids[0];
+            maxCost = costs[0];
+            maxCostId = ids[0];
+
+            groupedDevices = new string[count];
+            averageRepairDays = new double[count];
+            completedByDevice = new int[count];
+            double[] totalRepairDays = new double[count];
+            double totalCost = 0;
+
+            // Кожну заявку проходимо один раз і водночас оновлюємо всі підсумки.
+            for (int i = 0; i < count; i++)
+            {
+                totalCost += costs[i];
+                if (costs[i] < minCost)
+                {
+                    minCost = costs[i];
+                    minCostId = ids[i];
+                }
+                if (costs[i] > maxCost)
+                {
+                    maxCost = costs[i];
+                    maxCostId = ids[i];
+                }
+
+                if (delivered[i] == DateTime.MinValue)
+                    continue;
+
+                int deviceIndex = 0;
+                while (deviceIndex < groupedDeviceCount
+                    && groupedDevices[deviceIndex] != devices[i])
+                    deviceIndex++;
+
+                if (deviceIndex == groupedDeviceCount)
+                {
+                    groupedDevices[deviceIndex] = devices[i];
+                    groupedDeviceCount++;
+                }
+
+                totalRepairDays[deviceIndex] += (delivered[i] - accepted[i]).TotalDays;
+                completedByDevice[deviceIndex]++;
+            }
+
+            averageCost = totalCost / recordsCount;
+            for (int i = 0; i < groupedDeviceCount; i++)
+                averageRepairDays[i] = totalRepairDays[i] / completedByDevice[i];
+
+            return true;
         }
 
         static string ReadText(string prompt)
