@@ -32,6 +32,15 @@ namespace RepairService
             bool[] categoryActive = new bool[CategoryCapacity];
             int categoryCount = 0;
             int nextCategoryId = 1;
+            string[] initialStatuses = { "Прийнято", "У ремонті", "Очікує деталь", "Видано" };
+            for (int i = 0; i < initialStatuses.Length; i++)
+            {
+                categoryIds[i] = nextCategoryId;
+                categoryNames[i] = initialStatuses[i];
+                categoryActive[i] = true;
+                categoryCount++;
+                nextCategoryId++;
+            }
             bool running = true;
 
             while (running)
@@ -44,23 +53,28 @@ namespace RepairService
                 {
                     case "1":
                         PrintRequests(ids, clients, devices, faults, accepted,
-                            delivered, costs, statusIds, count);
+                            delivered, costs, statusIds, categoryIds, categoryNames,
+                            categoryCount, count);
                         break;
                     case "2":
                         AddRequest(ids, clients, devices, faults, accepted,
-                            delivered, costs, statusIds, ref count, ref nextId, Capacity);
+                            delivered, costs, statusIds, categoryIds, categoryNames,
+                            categoryActive, categoryCount, ref count, ref nextId, Capacity);
                         break;
                     case "3":
                         SearchRequests(ids, clients, devices, faults, accepted,
-                            delivered, costs, statusIds, count);
+                            delivered, costs, statusIds, categoryIds, categoryNames,
+                            categoryCount, count);
                         break;
                     case "4":
                         EditRequest(ids, clients, devices, faults, accepted,
-                            delivered, costs, statusIds, count);
+                            delivered, costs, statusIds, categoryIds, categoryNames,
+                            categoryActive, categoryCount, count);
                         break;
                     case "5":
                         DeleteRequest(ids, clients, devices, faults, accepted,
-                            delivered, costs, statusIds, ref count);
+                            delivered, costs, statusIds, categoryIds, categoryNames,
+                            categoryCount, ref count);
                         break;
                     case "6":
                         FillSampleData(ids, clients, devices, faults, accepted,
@@ -223,7 +237,8 @@ namespace RepairService
 
         static void PrintRequests(int[] ids, string[] clients, string[] devices,
             string[] faults, DateTime[] accepted, DateTime[] delivered,
-            double[] costs, int[] statusIds, int count)
+            double[] costs, int[] statusIds, int[] categoryIds,
+            string[] categoryNames, int categoryCount, int count)
         {
             if (count == 0)
             {
@@ -235,20 +250,21 @@ namespace RepairService
 
             for (int i = 0; i < count; i++)
                 PrintRequestRow(ids, clients, devices, faults, accepted, delivered,
-                    costs, statusIds, i);
+                    costs, statusIds, categoryIds, categoryNames, categoryCount, i);
 
             Console.WriteLine($"Заявок: {count}.");
         }
 
         static void PrintRequestsHeader()
         {
-            Console.WriteLine("| №  | Клієнт            | Пристрій          | Несправність            | Прийнято   | Видано     | Вартість | Статус          |");
-            Console.WriteLine("|----|-------------------|-------------------|-------------------------|------------|------------|----------|-----------------|");
+            Console.WriteLine("| №  | Клієнт            | Пристрій          | Несправність            | Прийнято   | Видано     | Вартість | Статус                 |");
+            Console.WriteLine("|----|-------------------|-------------------|-------------------------|------------|------------|----------|------------------------|");
         }
 
         static void PrintRequestRow(int[] ids, string[] clients, string[] devices,
             string[] faults, DateTime[] accepted, DateTime[] delivered,
-            double[] costs, int[] statusIds, int index)
+            double[] costs, int[] statusIds, int[] categoryIds,
+            string[] categoryNames, int categoryCount, int index)
         {
             string deliveredText = delivered[index] == DateTime.MinValue
                 ? "—"
@@ -258,12 +274,13 @@ namespace RepairService
                 $"| {ids[index],2} | {Shorten(clients[index], 17),-17} | " +
                 $"{Shorten(devices[index], 17),-17} | {Shorten(faults[index], 23),-23} | " +
                 $"{accepted[index]:dd.MM.yyyy} | {deliveredText,-10} | " +
-                $"{costs[index],8:F2} | {GetStatusName(statusIds[index]),-15} |");
+                $"{costs[index],8:F2} | {Shorten(GetCategoryName(statusIds[index], categoryIds, categoryNames, categoryCount), 22),-22} |");
         }
 
         static void SearchRequests(int[] ids, string[] clients, string[] devices,
             string[] faults, DateTime[] accepted, DateTime[] delivered,
-            double[] costs, int[] statusIds, int count)
+            double[] costs, int[] statusIds, int[] categoryIds,
+            string[] categoryNames, int categoryCount, int count)
         {
             if (count == 0)
             {
@@ -288,7 +305,8 @@ namespace RepairService
                         if (foundCount == 0)
                             PrintRequestsHeader();
                         PrintRequestRow(ids, clients, devices, faults, accepted,
-                            delivered, costs, statusIds, i);
+                            delivered, costs, statusIds, categoryIds, categoryNames,
+                            categoryCount, i);
                         foundCount++;
                     }
                 }
@@ -313,7 +331,8 @@ namespace RepairService
                         if (foundCount == 0)
                             PrintRequestsHeader();
                         PrintRequestRow(ids, clients, devices, faults, accepted,
-                            delivered, costs, statusIds, i);
+                            delivered, costs, statusIds, categoryIds, categoryNames,
+                            categoryCount, i);
                         foundCount++;
                     }
                 }
@@ -337,6 +356,81 @@ namespace RepairService
             }
         }
 
+        static string GetCategoryName(int id, int[] categoryIds,
+            string[] categoryNames, int categoryCount)
+        {
+            int index = FindCategoryIndex(categoryIds, categoryCount, id);
+            return index == -1 ? GetStatusName(id) : categoryNames[index];
+        }
+
+        static int ReadActiveCategoryId(int[] categoryIds, string[] categoryNames,
+            bool[] categoryActive, int categoryCount)
+        {
+            int activeCount = 0;
+            for (int i = 0; i < categoryCount; i++)
+            {
+                if (categoryActive[i])
+                    activeCount++;
+            }
+
+            if (activeCount == 0)
+            {
+                Console.WriteLine("Немає активних статусів. Спочатку додайте або увімкніть статус.");
+                return -1;
+            }
+
+            Console.WriteLine("Активні статуси:");
+            for (int i = 0; i < categoryCount; i++)
+            {
+                if (categoryActive[i])
+                    Console.WriteLine($"{categoryIds[i]} — {categoryNames[i]}");
+            }
+
+            while (true)
+            {
+                int id = ReadInt("Код статусу: ", 1, int.MaxValue);
+                int index = FindCategoryIndex(categoryIds, categoryCount, id);
+                if (index >= 0 && categoryActive[index])
+                    return id;
+
+                Console.WriteLine("Оберіть код наявного активного статусу.");
+            }
+        }
+
+        static int ReadOptionalCategoryId(int[] categoryIds, string[] categoryNames,
+            bool[] categoryActive, int categoryCount, int currentId)
+        {
+            int activeCount = 0;
+            for (int i = 0; i < categoryCount; i++)
+            {
+                if (categoryActive[i])
+                {
+                    Console.WriteLine($"Активний статус: {categoryIds[i]} — {categoryNames[i]}");
+                    activeCount++;
+                }
+            }
+
+            if (activeCount == 0)
+                Console.WriteLine("Активних статусів немає; натисніть Enter, щоб залишити поточний.");
+
+            while (true)
+            {
+                Console.Write($"Статус [{GetCategoryName(currentId, categoryIds, categoryNames, categoryCount)}] (код або Enter): ");
+                string input = Console.ReadLine();
+                if (string.IsNullOrWhiteSpace(input))
+                    return currentId;
+
+                if (int.TryParse(input, out int id))
+                {
+                    int index = FindCategoryIndex(categoryIds, categoryCount, id);
+                    if (index >= 0 && categoryActive[index])
+                        return id;
+                }
+
+                Console.WriteLine("Введіть код наявного активного статусу або натисніть Enter.");
+            }
+        }
+
         static string Shorten(string value, int maxLength)
         {
             if (value.Length <= maxLength)
@@ -347,13 +441,20 @@ namespace RepairService
 
         static void AddRequest(int[] ids, string[] clients, string[] devices,
             string[] faults, DateTime[] accepted, DateTime[] delivered,
-            double[] costs, int[] statusIds, ref int count, ref int nextId, int capacity)
+            double[] costs, int[] statusIds, int[] categoryIds,
+            string[] categoryNames, bool[] categoryActive, int categoryCount,
+            ref int count, ref int nextId, int capacity)
         {
             if (count >= capacity || count >= ids.Length)
             {
                 Console.WriteLine("Сховище заявок заповнене.");
                 return;
             }
+
+            int statusId = ReadActiveCategoryId(categoryIds, categoryNames,
+                categoryActive, categoryCount);
+            if (statusId == -1)
+                return;
 
             string client = ReadText("Клієнт: ");
             string device = ReadText("Пристрій: ");
@@ -370,7 +471,6 @@ namespace RepairService
             }
 
             double cost = ReadDouble("Вартість (0–1000000 грн): ", 0, 1000000);
-            int statusId = ReadInt("Код статусу (1–4): ", 1, 4);
 
             // Записуємо заявку лише після перевірки всіх введених полів.
             ids[count] = nextId;
@@ -389,7 +489,8 @@ namespace RepairService
 
         static void EditRequest(int[] ids, string[] clients, string[] devices,
             string[] faults, DateTime[] accepted, DateTime[] delivered,
-            double[] costs, int[] statusIds, int count)
+            double[] costs, int[] statusIds, int[] categoryIds,
+            string[] categoryNames, bool[] categoryActive, int categoryCount, int count)
         {
             if (count == 0)
             {
@@ -408,7 +509,8 @@ namespace RepairService
             Console.WriteLine("Поточні дані заявки:");
             PrintRequestsHeader();
             PrintRequestRow(ids, clients, devices, faults, accepted,
-                delivered, costs, statusIds, index);
+                delivered, costs, statusIds, categoryIds, categoryNames,
+                categoryCount, index);
             Console.WriteLine("Натисніть Enter, щоб залишити поле без змін.");
 
             string newClient = ReadOptionalText($"Клієнт [{clients[index]}]: ", clients[index]);
@@ -432,9 +534,8 @@ namespace RepairService
 
             double newCost = ReadOptionalDouble(
                 $"Вартість [{costs[index]:F2}]: ", costs[index], 0, 1000000);
-            int newStatusId = ReadOptionalInt(
-                $"Код статусу [{statusIds[index]} — {GetStatusName(statusIds[index])}]: ",
-                statusIds[index], 1, 4);
+            int newStatusId = ReadOptionalCategoryId(categoryIds, categoryNames,
+                categoryActive, categoryCount, statusIds[index]);
 
             // Зміни записуються разом після введення всіх нових значень.
             clients[index] = newClient;
@@ -461,7 +562,8 @@ namespace RepairService
 
         static void DeleteRequest(int[] ids, string[] clients, string[] devices,
             string[] faults, DateTime[] accepted, DateTime[] delivered,
-            double[] costs, int[] statusIds, ref int count)
+            double[] costs, int[] statusIds, int[] categoryIds,
+            string[] categoryNames, int categoryCount, ref int count)
         {
             if (count == 0)
             {
@@ -480,7 +582,8 @@ namespace RepairService
             Console.WriteLine("Заявку буде видалено:");
             PrintRequestsHeader();
             PrintRequestRow(ids, clients, devices, faults, accepted,
-                delivered, costs, statusIds, index);
+                delivered, costs, statusIds, categoryIds, categoryNames,
+                categoryCount, index);
             Console.Write($"Справді видалити заявку №{id}? (так/ні): ");
             string confirmation = Console.ReadLine();
             if (!string.Equals(confirmation?.Trim(), "так", StringComparison.OrdinalIgnoreCase))
