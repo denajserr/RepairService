@@ -112,8 +112,9 @@ namespace RepairService
         {
             Console.WriteLine("1 — переглянути довідник статусів");
             Console.WriteLine("2 — додати статус");
+            Console.WriteLine("3 — вимкнути статус");
             Console.WriteLine("0 — повернутися до головного меню");
-            int choice = ReadInt("Ваш вибір: ", 0, 2);
+            int choice = ReadInt("Ваш вибір: ", 0, 3);
 
             switch (choice)
             {
@@ -124,7 +125,50 @@ namespace RepairService
                     AddCategory(categoryIds, categoryNames, categoryActive,
                         ref categoryCount, ref nextCategoryId, capacity);
                     break;
+                case 3:
+                    DisableCategory(categoryIds, categoryNames, categoryActive, categoryCount);
+                    break;
             }
+        }
+
+        static int FindCategoryIndex(int[] categoryIds, int categoryCount, int id)
+        {
+            for (int i = 0; i < categoryCount; i++)
+            {
+                if (categoryIds[i] == id)
+                    return i;
+            }
+
+            return -1;
+        }
+
+        static void DisableCategory(int[] categoryIds, string[] categoryNames,
+            bool[] categoryActive, int categoryCount)
+        {
+            if (categoryCount == 0)
+            {
+                Console.WriteLine("Довідник статусів порожній — вимикати нічого.");
+                return;
+            }
+
+            PrintCategories(categoryIds, categoryNames, categoryActive, categoryCount);
+            int id = ReadInt("Код статусу для вимкнення: ", 1, int.MaxValue);
+            int index = FindCategoryIndex(categoryIds, categoryCount, id);
+            if (index == -1)
+            {
+                Console.WriteLine($"Статусу з кодом №{id} немає.");
+                return;
+            }
+
+            if (!categoryActive[index])
+            {
+                Console.WriteLine($"Статус «{categoryNames[index]}» уже вимкнений.");
+                return;
+            }
+
+            categoryActive[index] = false;
+            Console.WriteLine(
+                $"Статус «{categoryNames[index]}» вимкнено. Запис залишився у довіднику.");
         }
 
         static void PrintCategories(int[] categoryIds, string[] categoryNames,
