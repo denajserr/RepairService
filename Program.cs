@@ -24,6 +24,14 @@ namespace RepairService
             int[] statusIds = new int[Capacity];
             int count = 0;
             int nextId = 1;
+
+            // Довідник статусів зберігається окремо від заявок у паралельних масивах.
+            const int CategoryCapacity = 20;
+            int[] categoryIds = new int[CategoryCapacity];
+            string[] categoryNames = new string[CategoryCapacity];
+            bool[] categoryActive = new bool[CategoryCapacity];
+            int categoryCount = 0;
+            int nextCategoryId = 1;
             bool running = true;
 
             while (running)
@@ -61,6 +69,10 @@ namespace RepairService
                     case "7":
                         ShowSummary(ids, devices, accepted, delivered, costs, count);
                         break;
+                    case "8":
+                        ManageCategories(categoryIds, categoryNames, categoryActive,
+                            ref categoryCount, ref nextCategoryId, CategoryCapacity);
+                        break;
                     case "0":
                         running = false;
                         break;
@@ -89,8 +101,80 @@ namespace RepairService
             Console.WriteLine("5 — видалити заявку");
             Console.WriteLine("6 — заповнити прикладами");
             Console.WriteLine("7 — підсумки за заявками");
+            Console.WriteLine("8 — довідник статусів заявок");
             Console.WriteLine("0 — вихід");
             Console.Write("Ваш вибір: ");
+        }
+
+        static void ManageCategories(int[] categoryIds, string[] categoryNames,
+            bool[] categoryActive, ref int categoryCount, ref int nextCategoryId,
+            int capacity)
+        {
+            Console.WriteLine("1 — переглянути довідник статусів");
+            Console.WriteLine("2 — додати статус");
+            Console.WriteLine("0 — повернутися до головного меню");
+            int choice = ReadInt("Ваш вибір: ", 0, 2);
+
+            switch (choice)
+            {
+                case 1:
+                    PrintCategories(categoryIds, categoryNames, categoryActive, categoryCount);
+                    break;
+                case 2:
+                    AddCategory(categoryIds, categoryNames, categoryActive,
+                        ref categoryCount, ref nextCategoryId, capacity);
+                    break;
+            }
+        }
+
+        static void PrintCategories(int[] categoryIds, string[] categoryNames,
+            bool[] categoryActive, int categoryCount)
+        {
+            if (categoryCount == 0)
+            {
+                Console.WriteLine("Довідник статусів порожній.");
+                return;
+            }
+
+            Console.WriteLine("| Код | Назва статусу          | Активність |");
+            Console.WriteLine("|-----|------------------------|------------|");
+            for (int i = 0; i < categoryCount; i++)
+            {
+                string activity = categoryActive[i] ? "активний" : "вимкнений";
+                Console.WriteLine(
+                    $"| {categoryIds[i],3} | {Shorten(categoryNames[i], 22),-22} | {activity,-10} |");
+            }
+
+            Console.WriteLine($"Статусів у довіднику: {categoryCount}.");
+        }
+
+        static void AddCategory(int[] categoryIds, string[] categoryNames,
+            bool[] categoryActive, ref int categoryCount, ref int nextCategoryId,
+            int capacity)
+        {
+            if (categoryCount >= capacity || categoryCount >= categoryIds.Length)
+            {
+                Console.WriteLine("Довідник статусів заповнений.");
+                return;
+            }
+
+            string name = ReadText("Назва статусу: ");
+            for (int i = 0; i < categoryCount; i++)
+            {
+                if (string.Equals(categoryNames[i], name, StringComparison.OrdinalIgnoreCase))
+                {
+                    Console.WriteLine("Такий статус уже є у довіднику.");
+                    return;
+                }
+            }
+
+            categoryIds[categoryCount] = nextCategoryId;
+            categoryNames[categoryCount] = name;
+            categoryActive[categoryCount] = true;
+            categoryCount++;
+            nextCategoryId++;
+
+            Console.WriteLine($"Додано статус «{name}» із кодом №{categoryIds[categoryCount - 1]}.");
         }
 
         static void PrintRequests(int[] ids, string[] clients, string[] devices,
