@@ -77,8 +77,8 @@ namespace RepairService
                             categoryCount, ref count);
                         break;
                     case "6":
-                        FillSampleData(ids, clients, devices, faults, accepted,
-                            delivered, costs, statusIds, ref count, ref nextId, Capacity);
+                        ShowPivotTable(categoryIds, categoryNames, categoryActive,
+                            categoryCount, statusIds, accepted, count);
                         break;
                     case "7":
                         ShowSummary(ids, devices, accepted, delivered, costs, count);
@@ -86,6 +86,10 @@ namespace RepairService
                     case "8":
                         ManageCategories(categoryIds, categoryNames, categoryActive,
                             ref categoryCount, ref nextCategoryId, CategoryCapacity);
+                        break;
+                    case "9":
+                        FillSampleData(ids, clients, devices, faults, accepted,
+                            delivered, costs, statusIds, ref count, ref nextId, Capacity);
                         break;
                     case "0":
                         running = false;
@@ -113,9 +117,10 @@ namespace RepairService
             Console.WriteLine("3 — знайти заявки");
             Console.WriteLine("4 — змінити заявку");
             Console.WriteLine("5 — видалити заявку");
-            Console.WriteLine("6 — заповнити прикладами");
+            Console.WriteLine("6 — зведена таблиця за місяцями");
             Console.WriteLine("7 — підсумки за заявками");
             Console.WriteLine("8 — довідник статусів заявок");
+            Console.WriteLine("9 — заповнити прикладами");
             Console.WriteLine("0 — вихід");
             Console.Write("Ваш вибір: ");
         }
@@ -154,6 +159,59 @@ namespace RepairService
             }
 
             return -1;
+        }
+
+        static int[,] BuildGrid(int[] statusIds, DateTime[] accepted,
+            int count, int[] categoryIds, int categoryCount)
+        {
+            const int MonthCount = 12;
+            int[,] grid = new int[categoryCount, MonthCount];
+
+            for (int i = 0; i < count; i++)
+            {
+                int row = FindCategoryIndex(categoryIds, categoryCount, statusIds[i]);
+                int column = accepted[i].Month - 1;
+                if (row >= 0 && column >= 0 && column < grid.GetLength(1))
+                    grid[row, column]++;
+            }
+
+            return grid;
+        }
+
+        static void ShowPivotTable(int[] categoryIds, string[] categoryNames,
+            bool[] categoryActive, int categoryCount, int[] statusIds,
+            DateTime[] accepted, int count)
+        {
+            if (categoryCount == 0)
+            {
+                Console.WriteLine("Довідник статусів порожній — таблицю побудувати неможливо.");
+                return;
+            }
+
+            int[,] grid = BuildGrid(statusIds, accepted, count, categoryIds, categoryCount);
+            Console.WriteLine("Кількість заявок за статусами та місяцями приймання:");
+            Console.Write("| Статус                   |");
+            for (int month = 1; month <= grid.GetLength(1); month++)
+                Console.Write($" {month,3} |");
+            Console.WriteLine();
+
+            Console.Write("|--------------------------|");
+            for (int month = 0; month < grid.GetLength(1); month++)
+                Console.Write("-----|");
+            Console.WriteLine();
+
+            for (int row = 0; row < grid.GetLength(0); row++)
+            {
+                string name = categoryActive[row]
+                    ? categoryNames[row]
+                    : categoryNames[row] + " (вимкнено)";
+                Console.Write($"| {Shorten(name, 24),-24} |");
+                for (int column = 0; column < grid.GetLength(1); column++)
+                    Console.Write($" {grid[row, column],3} |");
+                Console.WriteLine();
+            }
+
+            Console.WriteLine($"Заявок у таблиці: {count}.");
         }
 
         static void DisableCategory(int[] categoryIds, string[] categoryNames,
