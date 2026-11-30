@@ -78,7 +78,7 @@ namespace RepairService
                         break;
                     case "6":
                         ShowPivotTable(categoryIds, categoryNames, categoryActive,
-                            categoryCount, statusIds, accepted, count);
+                            categoryCount, statusIds, accepted, costs, count);
                         break;
                     case "7":
                         ShowSummary(ids, devices, accepted, delivered, costs, count);
@@ -161,18 +161,19 @@ namespace RepairService
             return -1;
         }
 
-        static int[,] BuildGrid(int[] statusIds, DateTime[] accepted,
-            int count, int[] categoryIds, int categoryCount)
+        static double[,] BuildGrid(int[] statusIds, DateTime[] accepted,
+            double[] costs, int count, int[] categoryIds,
+            int categoryCount, bool sumCosts)
         {
             const int MonthCount = 12;
-            int[,] grid = new int[categoryCount, MonthCount];
+            double[,] grid = new double[categoryCount, MonthCount];
 
             for (int i = 0; i < count; i++)
             {
                 int row = FindCategoryIndex(categoryIds, categoryCount, statusIds[i]);
                 int column = accepted[i].Month - 1;
                 if (row >= 0 && column >= 0 && column < grid.GetLength(1))
-                    grid[row, column]++;
+                    grid[row, column] += sumCosts ? costs[i] : 1;
             }
 
             return grid;
@@ -180,7 +181,7 @@ namespace RepairService
 
         static void ShowPivotTable(int[] categoryIds, string[] categoryNames,
             bool[] categoryActive, int categoryCount, int[] statusIds,
-            DateTime[] accepted, int count)
+            DateTime[] accepted, double[] costs, int count)
         {
             if (categoryCount == 0)
             {
@@ -188,30 +189,75 @@ namespace RepairService
                 return;
             }
 
-            int[,] grid = BuildGrid(statusIds, accepted, count, categoryIds, categoryCount);
-            Console.WriteLine("Кількість заявок за статусами та місяцями приймання:");
+            Console.WriteLine("1 — кількість заявок");
+            Console.WriteLine("2 — сума вартості заявок");
+            bool sumCosts = ReadInt("Оберіть режим таблиці: ", 1, 2) == 2;
+
+            double[,] grid = BuildGrid(statusIds, accepted, costs, count,
+                categoryIds, categoryCount, sumCosts);
+            int rowCount = grid.GetLength(0);
+            int columnCount = grid.GetLength(1);
+            double[] rowTotals = new double[rowCount];
+            double[] columnTotals = new double[columnCount];
+            double totalByRows = 0;
+            double totalByColumns = 0;
+
+            for (int row = 0; row < rowCount; row++)
+            {
+                for (int column = 0; column < columnCount; column++)
+                    rowTotals[row] += grid[row, column];
+                totalByRows += rowTotals[row];
+            }
+
+            for (int column = 0; column < columnCount; column++)
+            {
+                for (int row = 0; row < rowCount; row++)
+                    columnTotals[column] += grid[row, column];
+                totalByColumns += columnTotals[column];
+            }
+
+            string valueFormat = sumCosts ? "F2" : "F0";
+            string measureName = sumCosts ? "Сума вартості, грн" : "Кількість заявок";
+            Console.WriteLine($"{measureName} за статусами та місяцями приймання:");
             Console.Write("| Статус                   |");
-            for (int month = 1; month <= grid.GetLength(1); month++)
-                Console.Write($" {month,3} |");
-            Console.WriteLine();
+            for (int month = 1; month <= columnCount; month++)
+                Console.Write($" {month,8} |");
+            Console.WriteLine($" {"Разом",9} |");
 
             Console.Write("|--------------------------|");
-            for (int month = 0; month < grid.GetLength(1); month++)
-                Console.Write("-----|");
-            Console.WriteLine();
+            for (int column = 0; column < columnCount; column++)
+                Console.Write("----------|");
+            Console.WriteLine("-----------|");
 
-            for (int row = 0; row < grid.GetLength(0); row++)
+            for (int row = 0; row < rowCount; row++)
             {
                 string name = categoryActive[row]
                     ? categoryNames[row]
                     : categoryNames[row] + " (вимкнено)";
                 Console.Write($"| {Shorten(name, 24),-24} |");
-                for (int column = 0; column < grid.GetLength(1); column++)
-                    Console.Write($" {grid[row, column],3} |");
-                Console.WriteLine();
+                for (int column = 0; column < columnCount; column++)
+                    Console.Write($" {grid[row, column].ToString(valueFormat),8} |");
+                Console.WriteLine($" {rowTotals[row].ToString(valueFormat),9} |");
             }
 
-            Console.WriteLine($"Заявок у таблиці: {count}.");
+            Console.Write("|--------------------------|");
+            for (int column = 0; column < columnCount; column++)
+                Console.Write("----------|");
+            Console.WriteLine("-----------|");
+
+            Console.Write($"| {"Разом",-24} |");
+            for (int column = 0; column < columnCount; column++)
+                Console.Write($" {columnTotals[column].ToString(valueFormat),8} |");
+            Console.WriteLine($" {totalByColumns.ToString(valueFormat),9} |");
+
+            double difference = Math.Abs(totalByRows - totalByColumns);
+            bool totalsMatch = sumCosts ? difference < 0.01 : difference == 0;
+            string rowTotalText = totalByRows.ToString(valueFormat);
+            string columnTotalText = totalByColumns.ToString(valueFormat);
+            Console.WriteLine(
+                $"Перевірка підсумків: сума рядків {rowTotalText} " +
+                $"і сума стовпців {columnTotalText} " +
+                (totalsMatch ? "збігаються." : "не збігаються."));
         }
 
         static void DisableCategory(int[] categoryIds, string[] categoryNames,
