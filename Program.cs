@@ -320,7 +320,7 @@ namespace RepairService
                 return;
             }
 
-            string name = ReadText("Назва статусу: ");
+            string name = ReadText("Назва статусу: ", 2, 40, true);
             for (int i = 0; i < categoryCount; i++)
             {
                 if (string.Equals(categoryNames[i], name, StringComparison.OrdinalIgnoreCase))
@@ -399,7 +399,7 @@ namespace RepairService
             int foundCount = 0;
             if (searchType == 1)
             {
-                string query = ReadText("Введіть частину імені клієнта, пристрою або несправності: ");
+                string query = ReadText("Введіть частину імені клієнта, пристрою або несправності: ", 1, 80, false);
                 for (int i = 0; i < count; i++)
                 {
                     if (clients[i].Contains(query)
@@ -560,9 +560,9 @@ namespace RepairService
             if (statusId == -1)
                 return;
 
-            string client = ReadText("Клієнт: ");
-            string device = ReadText("Пристрій: ");
-            string fault = ReadText("Несправність: ");
+            string client = ReadText("Клієнт: ", 2, 60, true);
+            string device = ReadText("Пристрій: ", 2, 50, false);
+            string fault = ReadText("Несправність: ", 3, 80, false);
             DateTime acceptedDate = ReadDate("Дата прийому (дд.мм.рррр): ", false);
             DateTime deliveredDate = ReadDate(
                 "Дата видачі (дд.мм.рррр; Enter — ремонт ще триває): ", true);
@@ -617,9 +617,9 @@ namespace RepairService
                 categoryCount, index);
             Console.WriteLine("Натисніть Enter, щоб залишити поле без змін.");
 
-            string newClient = ReadOptionalText($"Клієнт [{clients[index]}]: ", clients[index]);
-            string newDevice = ReadOptionalText($"Пристрій [{devices[index]}]: ", devices[index]);
-            string newFault = ReadOptionalText($"Несправність [{faults[index]}]: ", faults[index]);
+            string newClient = ReadOptionalText($"Клієнт [{clients[index]}]: ", clients[index], 2, 60, true);
+            string newDevice = ReadOptionalText($"Пристрій [{devices[index]}]: ", devices[index], 2, 50, false);
+            string newFault = ReadOptionalText($"Несправність [{faults[index]}]: ", faults[index], 3, 80, false);
             DateTime newAccepted = ReadOptionalDate(
                 $"Дата прийому [{accepted[index]:dd.MM.yyyy}]: ", accepted[index]);
             string deliveredValue = delivered[index] == DateTime.MinValue
@@ -877,24 +877,34 @@ namespace RepairService
             return true;
         }
 
-        static string ReadText(string prompt)
+        static string ReadText(string prompt, int minLength, int maxLength, bool lettersOnly)
         {
             while (true)
             {
                 Console.Write(prompt);
                 string value = Normalize(Console.ReadLine());
-                if (value.Length > 0)
+                if (IsValidText(value, minLength, maxLength, lettersOnly, out string error))
                     return value;
 
-                Console.WriteLine("Поле не може бути порожнім.");
+                Console.WriteLine(error);
             }
         }
 
-        static string ReadOptionalText(string prompt, string currentValue)
+        static string ReadOptionalText(string prompt, string currentValue,
+            int minLength, int maxLength, bool lettersOnly)
         {
-            Console.Write(prompt);
-            string input = Normalize(Console.ReadLine());
-            return input.Length == 0 ? currentValue : input;
+            while (true)
+            {
+                Console.Write(prompt);
+                string value = Normalize(Console.ReadLine());
+                if (value.Length == 0)
+                    return currentValue;
+
+                if (IsValidText(value, minLength, maxLength, lettersOnly, out string error))
+                    return value;
+
+                Console.WriteLine(error + " Або натисніть Enter.");
+            }
         }
 
         static string Normalize(string input)
@@ -1005,6 +1015,47 @@ namespace RepairService
 
                 Console.WriteLine($"Введіть ціле число від {min} до {max}.");
             }
+        }
+        // Прізвище або назва: літери, пробіли, дефіси й апострофи, щонайменше дві літери.
+        static bool LooksLikeName(string value)
+        {
+            int letters = 0;
+            for (int i = 0; i < value.Length; i++)
+            {
+                char c = value[i];
+                if (char.IsLetter(c))
+                    letters++;
+                else if (c != ' ' && c != '-' && c != '\'' && c != '’' && c != 'ʼ')
+                    return false;
+            }
+
+            return letters >= 2;
+        }
+        
+
+        static bool IsValidText(string value, int minLength, int maxLength,
+            bool lettersOnly, out string error)
+        {
+            error = "";
+            if (value.Length < minLength)
+            {
+                error = $"Не менше {minLength} символів.";
+                return false;
+            }
+
+            if (value.Length > maxLength)
+            {
+                error = $"Не більше {maxLength} символів.";
+                return false;
+            }
+
+            if (lettersOnly && !LooksLikeName(value))
+            {
+                error = "Допустимі лише літери, пробіли, дефіси й апострофи (мінімум дві літери).";
+                return false;
+            }
+
+            return true;
         }
     }
 }
