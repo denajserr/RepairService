@@ -234,7 +234,7 @@ namespace RepairService
                 string name = categoryActive[row]
                     ? categoryNames[row]
                     : categoryNames[row] + " (вимкнено)";
-                Console.Write($"| {Shorten(name, 24),-24} |");
+                Console.Write($"| {Fit(name, 24)} |");
                 for (int column = 0; column < columnCount; column++)
                     Console.Write($" {grid[row, column].ToString(valueFormat),8} |");
                 Console.WriteLine($" {rowTotals[row].ToString(valueFormat),9} |");
@@ -304,7 +304,7 @@ namespace RepairService
             {
                 string activity = categoryActive[i] ? "активний" : "вимкнений";
                 Console.WriteLine(
-                    $"| {categoryIds[i],3} | {Shorten(categoryNames[i], 22),-22} | {activity,-10} |");
+                    $"| {categoryIds[i],3} | {Fit(categoryNames[i], 22)} | {activity,-10} |");
             }
 
             Console.WriteLine($"Статусів у довіднику: {categoryCount}.");
@@ -375,10 +375,10 @@ namespace RepairService
                 : delivered[index].ToString("dd.MM.yyyy");
 
             Console.WriteLine(
-                $"| {ids[index],2} | {Shorten(clients[index], 17),-17} | " +
-                $"{Shorten(devices[index], 17),-17} | {Shorten(faults[index], 23),-23} | " +
+                $"| {ids[index],2} | {Fit(clients[index], 17)} | " +
+                $"{Fit(devices[index], 17)} | {Fit(faults[index], 23)} | " +
                 $"{accepted[index]:dd.MM.yyyy} | {deliveredText,-10} | " +
-                $"{costs[index],8:F2} | {Shorten(GetCategoryName(statusIds[index], categoryIds, categoryNames, categoryCount), 22),-22} |");
+                $"{costs[index],8:F2} | {Fit(GetCategoryName(statusIds[index], categoryIds, categoryNames, categoryCount), 22)} |");
         }
 
         static void SearchRequests(int[] ids, string[] clients, string[] devices,
@@ -535,12 +535,15 @@ namespace RepairService
             }
         }
 
-        static string Shorten(string value, int maxLength)
+        static string Fit(string value, int width)
         {
-            if (value.Length <= maxLength)
-                return value;
+            if (width < 1)
+                return "";
 
-            return value.Substring(0, maxLength - 1) + "…";
+            if (value.Length <= width)
+                return value.PadRight(width);
+
+            return value.Substring(0, width - 1) + "…";
         }
 
         static void AddRequest(int[] ids, string[] clients, string[] devices,
@@ -790,7 +793,7 @@ namespace RepairService
                 for (int i = 0; i < groupedDeviceCount; i++)
                 {
                     Console.WriteLine(
-                        $"| {Shorten(groupedDevices[i], 17),-17} | " +
+                        $"| {Fit(groupedDevices[i], 17)} | " +
                         $"{averageRepairDays[i],11:F1} дн. | " +
                         $"{completedByDevice[i],9} | ");
                 }
