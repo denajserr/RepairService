@@ -399,7 +399,11 @@ namespace RepairService
             int foundCount = 0;
             if (searchType == 1)
             {
-                Console.Write("Введіть частину імені клієнта, пристрою або несправності: ");
+                Console.WriteLine("1 — шукати будь-де в значенні");
+                Console.WriteLine("2 — шукати тільки з початку значення");
+                bool fromStart = ReadInt("Режим пошуку: ", 1, 2) == 2;
+
+                Console.Write("Введіть запит (клієнт, пристрій, несправність або статус): ");
                 string query = Normalize(Console.ReadLine());
                 if (query.Length == 0)
                 {
@@ -409,15 +413,19 @@ namespace RepairService
 
                 for (int i = 0; i < count; i++)
                 {
-                    if (clients[i].IndexOf(query, StringComparison.OrdinalIgnoreCase) >= 0
-                        || devices[i].IndexOf(query, StringComparison.OrdinalIgnoreCase) >= 0
-                        || faults[i].IndexOf(query, StringComparison.OrdinalIgnoreCase) >= 0)
+                    string statusName = GetCategoryName(statusIds[i], categoryIds,
+                        categoryNames, categoryCount);
+                    string matchedFields = FindMatchedFields(clients[i], devices[i],
+                        faults[i], statusName, query, fromStart);
+
+                    if (matchedFields.Length > 0)
                     {
                         if (foundCount == 0)
                             PrintRequestsHeader();
                         PrintRequestRow(ids, clients, devices, faults, accepted,
                             delivered, costs, statusIds, categoryIds, categoryNames,
                             categoryCount, i);
+                        Console.WriteLine($"     ↳ збіг у полі: {matchedFields}");
                         foundCount++;
                     }
                 }
@@ -867,7 +875,8 @@ namespace RepairService
 
                 int deviceIndex = 0;
                 while (deviceIndex < groupedDeviceCount
-                    && groupedDevices[deviceIndex] != devices[i])
+                       && !string.Equals(groupedDevices[deviceIndex], devices[i],
+                           StringComparison.OrdinalIgnoreCase))
                     deviceIndex++;
 
                 if (deviceIndex == groupedDeviceCount)
@@ -1026,7 +1035,6 @@ namespace RepairService
                 Console.WriteLine($"Введіть ціле число від {min} до {max}.");
             }
         }
-        // Прізвище або назва: літери, пробіли, дефіси й апострофи, щонайменше дві літери.
         static bool LooksLikeName(string value)
         {
             int letters = 0;
@@ -1066,6 +1074,35 @@ namespace RepairService
             }
 
             return true;
+        }
+        static bool IsMatch(string value, string query, bool fromStart)
+        {
+            StringComparison comparison = StringComparison.OrdinalIgnoreCase;
+            return fromStart
+                ? value.StartsWith(query, comparison)
+                : value.IndexOf(query, comparison) >= 0;
+        }
+
+        static string AppendField(string list, string field)
+        {
+            return list.Length == 0 ? field : list + ", " + field;
+        }
+
+        // Повертає назви полів, у яких знайдено запит (порожній рядок — збігів немає).
+        static string FindMatchedFields(string client, string device, string fault,
+            string status, string query, bool fromStart)
+        {
+            string result = "";
+            if (IsMatch(client, query, fromStart))
+                result = AppendField(result, "Клієнт");
+            if (IsMatch(device, query, fromStart))
+                result = AppendField(result, "Пристрій");
+            if (IsMatch(fault, query, fromStart))
+                result = AppendField(result, "Несправність");
+            if (IsMatch(status, query, fromStart))
+                result = AppendField(result, "Статус");
+
+            return result;
         }
     }
 }
