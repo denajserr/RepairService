@@ -882,9 +882,9 @@ namespace RepairService
             while (true)
             {
                 Console.Write(prompt);
-                string value = Console.ReadLine();
-                if (!string.IsNullOrWhiteSpace(value))
-                    return value.Trim();
+                string value = Normalize(Console.ReadLine());
+                if (value.Length > 0)
+                    return value;
 
                 Console.WriteLine("Поле не може бути порожнім.");
             }
@@ -893,8 +893,20 @@ namespace RepairService
         static string ReadOptionalText(string prompt, string currentValue)
         {
             Console.Write(prompt);
-            string input = Console.ReadLine();
-            return string.IsNullOrWhiteSpace(input) ? currentValue : input.Trim();
+            string input = Normalize(Console.ReadLine());
+            return input.Length == 0 ? currentValue : input;
+        }
+
+        static string Normalize(string input)
+        {
+            if (input == null)
+                return "";
+
+            string result = input.Trim();
+            while (result.Contains("  "))
+                result = result.Replace("  ", " ");
+
+            return result;
         }
 
         static DateTime ReadOptionalDate(string prompt, DateTime currentValue)
