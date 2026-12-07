@@ -399,12 +399,19 @@ namespace RepairService
             int foundCount = 0;
             if (searchType == 1)
             {
-                string query = ReadText("Введіть частину імені клієнта, пристрою або несправності: ", 1, 80, false);
+                Console.Write("Введіть частину імені клієнта, пристрою або несправності: ");
+                string query = Normalize(Console.ReadLine());
+                if (query.Length == 0)
+                {
+                    Console.WriteLine("Нічого шукати.");
+                    return;
+                }
+
                 for (int i = 0; i < count; i++)
                 {
-                    if (clients[i].Contains(query)
-                        || devices[i].Contains(query)
-                        || faults[i].Contains(query))
+                    if (clients[i].IndexOf(query, StringComparison.OrdinalIgnoreCase) >= 0
+                        || devices[i].IndexOf(query, StringComparison.OrdinalIgnoreCase) >= 0
+                        || faults[i].IndexOf(query, StringComparison.OrdinalIgnoreCase) >= 0)
                     {
                         if (foundCount == 0)
                             PrintRequestsHeader();
