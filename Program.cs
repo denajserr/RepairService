@@ -6,10 +6,26 @@ namespace RepairService
 {
     internal class Program
     {
+        const int UserCapacity = 50;
+        const string RoleAdmin = "адміністратор";
+        const string RoleUser = "користувач";
+
+        static int[] userIds = new int[UserCapacity];
+        static string[] logins = new string[UserCapacity];
+        static int[] hashes = new int[UserCapacity];      // відбиток, а не пароль
+        static string[] fullNames = new string[UserCapacity];
+        static string[] roles = new string[UserCapacity];
+        static bool[] userActive = new bool[UserCapacity];
+        static int userCount = 0;
+        static int nextUserId = 1;
+        
+        static int currentUser = -1;
         static void Main(string[] args)
         {
             Console.OutputEncoding = Encoding.UTF8;
             CultureInfo.CurrentCulture = new CultureInfo("uk-UA");
+            
+            CreateFirstAdmin();
 
             // Поля однієї заявки зберігаються в окремих масивах під спільним індексом.
             const int Capacity = 100;
@@ -1185,6 +1201,22 @@ namespace RepairService
                 password += key.KeyChar;
                 Console.Write("*");
             }
+        }
+        static void CreateFirstAdmin()
+        {
+            if (userCount > 0)
+                return;
+
+            userIds[0] = nextUserId;
+            logins[0] = "admin";
+            hashes[0] = PasswordHash("admin2026");
+            fullNames[0] = "Адміністратор";
+            roles[0] = RoleAdmin;
+            userActive[0] = true;
+            userCount = 1;
+            nextUserId = 2;
+
+            Console.WriteLine("Створено першого адміністратора: логін admin, пароль admin2026.");
         }
     }
 }
