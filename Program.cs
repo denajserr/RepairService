@@ -91,6 +91,9 @@ namespace RepairService
                         FillSampleData(ids, clients, devices, faults, accepted,
                             delivered, costs, statusIds, ref count, ref nextId, Capacity);
                         break;
+                    case "10":
+                        ShowCharacterCodes();
+                        break;
                     case "0":
                         running = false;
                         break;
@@ -121,8 +124,46 @@ namespace RepairService
             Console.WriteLine("7 — підсумки за заявками");
             Console.WriteLine("8 — довідник статусів заявок");
             Console.WriteLine("9 — заповнити прикладами");
+            Console.WriteLine("10 — дослід із кодами символів");
             Console.WriteLine("0 — вихід");
             Console.Write("Ваш вибір: ");
+        }
+        static void ShowCharacterCodes()
+        {
+            Console.Write("Введіть рядок для дослідження: ");
+            string text = Console.ReadLine();
+            if (string.IsNullOrEmpty(text))
+            {
+                Console.WriteLine("Рядок порожній.");
+                return;
+            }
+
+            Console.WriteLine("| Символ   | Код    | Байтів UTF-8 |");
+            Console.WriteLine("|----------|--------|--------------|");
+
+            int symbolCount = 0;
+            for (int i = 0; i < text.Length; i++)
+            {
+                string symbol = text.Substring(i, 1);
+                
+                if (char.IsHighSurrogate(text[i]) && i + 1 < text.Length
+                                                  && char.IsLowSurrogate(text[i + 1]))
+                {
+                    symbol = text.Substring(i, 2);
+                    i++;
+                }
+
+                int code = symbol.Length == 2 ? char.ConvertToUtf32(symbol, 0) : symbol[0];
+                int bytes = Encoding.UTF8.GetByteCount(symbol);
+                string shown = symbol == " " ? "пробіл" : symbol;
+
+                Console.WriteLine($"| {Fit(shown, 8)} | {code,6} | {bytes,12} |");
+                symbolCount++;
+            }
+
+            Console.WriteLine($"Length (елементів string): {text.Length}");
+            Console.WriteLine($"Символів Unicode: {symbolCount}");
+            Console.WriteLine($"Байтів у UTF-8: {Encoding.UTF8.GetByteCount(text)}");
         }
 
         static void ManageCategories(int[] categoryIds, string[] categoryNames,
