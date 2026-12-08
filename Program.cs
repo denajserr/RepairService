@@ -61,6 +61,14 @@ namespace RepairService
 
             while (running)
             {
+                
+                if (currentUser < 0)
+                {
+                    running = ShowStartMenu();
+                    continue;
+                }
+
+                ShowMenu(count, nextId);
                 ShowMenu(count, nextId);
                 string choice = Console.ReadLine();
                 Console.WriteLine();
@@ -110,6 +118,10 @@ namespace RepairService
                     case "10":
                         ShowCharacterCodes();
                         break;
+                    case "11":
+                        currentUser = -1;
+                        Console.WriteLine("Ви вийшли з облікового запису.");
+                        break;
                     case "0":
                         running = false;
                         break;
@@ -130,6 +142,7 @@ namespace RepairService
         static void ShowMenu(int count, int nextId)
         {
             Console.WriteLine("=== Сервіс ремонту техніки ===");
+            Console.WriteLine($"Користувач: {logins[currentUser]} ({roles[currentUser]})");
             Console.WriteLine($"Заявок у сховищі: {count}. Наступний номер: {nextId}.");
             Console.WriteLine("1 — показати всі заявки");
             Console.WriteLine("2 — додати заявку");
@@ -141,6 +154,7 @@ namespace RepairService
             Console.WriteLine("8 — довідник статусів заявок");
             Console.WriteLine("9 — заповнити прикладами");
             Console.WriteLine("10 — дослід із кодами символів");
+            Console.WriteLine("11 — вийти з облікового запису");
             Console.WriteLine("0 — вихід");
             Console.Write("Ваш вибір: ");
         }
@@ -1202,6 +1216,98 @@ namespace RepairService
                 Console.Write("*");
             }
         }
+        
+        static bool Register()
+        {
+            if (userCount >= UserCapacity)
+            {
+                Console.WriteLine("Більше користувачів додати не можна.");
+                return false;
+            }
+
+            string login = ReadText("Логін: ", 3, 20, false);
+            if (login.Contains(" "))
+            {
+                Console.WriteLine("Логін не повинен містити пробілів.");
+                return false;
+            }
+            
+            for (int i = 0; i < userCount; i++)
+            {
+                if (string.Equals(logins[i], login, StringComparison.OrdinalIgnoreCase))
+                {
+                    Console.WriteLine("Такий логін уже зайнятий.");
+                    return false;
+                }
+            }
+
+            string password = ReadPassword("Пароль: ");
+            if (password.Length < 4)
+            {
+                Console.WriteLine("Пароль закороткий.");
+                return false;
+            }
+            
+            string fullName = ReadText("Прізвище та ім'я: ", 2, 40, true);
+
+            userIds[userCount] = nextUserId;
+            logins[userCount] = login;
+            hashes[userCount] = PasswordHash(password);
+            fullNames[userCount] = fullName;
+            roles[userCount] = RoleUser;
+            userActive[userCount] = true;
+            userCount++;
+            nextUserId++;
+
+            Console.WriteLine($"Користувача {login} створено.");
+            return true;
+        }
+        static int Login()
+        {
+            string login = ReadText("Логін: ", 1, 20, false);
+            string password = ReadPassword("Пароль: ");
+            int hash = PasswordHash(password);
+
+            for (int i = 0; i < userCount; i++)
+            {
+                if (string.Equals(logins[i], login, StringComparison.OrdinalIgnoreCase)
+                    && hashes[i] == hash
+                    && userActive[i])
+                {
+                    return i;
+                }
+            }
+
+            // Одне повідомлення на обидва випадки: так не видно, які логіни існують.
+            Console.WriteLine("Неправильний логін або пароль.");
+            return -1;
+        }
+        
+        static bool ShowStartMenu()
+        {
+            Console.WriteLine("=== Сервіс ремонту техніки: вхід ===");
+            Console.WriteLine("1 — увійти");
+            Console.WriteLine("2 — зареєструватися");
+            Console.WriteLine("0 — вихід");
+            int choice = ReadInt("Ваш вибір: ", 0, 2);
+
+            if (choice == 0)
+                return false;
+
+            if (choice == 1)
+                currentUser = Login();
+            else
+                Register();
+
+            if (currentUser >= 0)
+                Console.WriteLine($"Вхід виконано. Вітаємо, {fullNames[currentUser]}!");
+
+            Console.WriteLine("\nНатисніть будь-яку клавішу...");
+            Console.ReadKey(true);
+            Console.Clear();
+            return true;
+        }
+        
         static void CreateFirstAdmin()
         {
             if (userCount > 0)
