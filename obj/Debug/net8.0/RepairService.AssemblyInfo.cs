@@ -13,7 +13,7 @@ using System.Reflection;
 [assembly: System.Reflection.AssemblyCompanyAttribute("RepairService")]
 [assembly: System.Reflection.AssemblyConfigurationAttribute("Debug")]
 [assembly: System.Reflection.AssemblyFileVersionAttribute("1.0.0.0")]
-[assembly: System.Reflection.AssemblyInformationalVersionAttribute("1.0.0+23fa11f2e625cab167311d05fea07dad3aaace2c")]
+[assembly: System.Reflection.AssemblyInformationalVersionAttribute("1.0.0+8988b2c1796ca0d12030d8047a809edff3cf3c3a")]
 [assembly: System.Reflection.AssemblyProductAttribute("RepairService")]
 [assembly: System.Reflection.AssemblyTitleAttribute("RepairService")]
 [assembly: System.Reflection.AssemblyVersionAttribute("1.0.0.0")]

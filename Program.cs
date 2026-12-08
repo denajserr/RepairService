@@ -122,6 +122,9 @@ namespace RepairService
                         currentUser = -1;
                         Console.WriteLine("Ви вийшли з облікового запису.");
                         break;
+                    case "12":
+                        ChangePassword();
+                        break;
                     case "0":
                         running = false;
                         break;
@@ -145,16 +148,24 @@ namespace RepairService
             Console.WriteLine($"Користувач: {logins[currentUser]} ({roles[currentUser]})");
             Console.WriteLine($"Заявок у сховищі: {count}. Наступний номер: {nextId}.");
             Console.WriteLine("1 — показати всі заявки");
-            Console.WriteLine("2 — додати заявку");
+            if (IsAdmin())
+                Console.WriteLine("2 — додати заявку");
             Console.WriteLine("3 — знайти заявки");
-            Console.WriteLine("4 — змінити заявку");
-            Console.WriteLine("5 — видалити заявку");
+            if (IsAdmin())
+            {
+                Console.WriteLine("4 — змінити заявку");
+                Console.WriteLine("5 — видалити заявку");
+            }
             Console.WriteLine("6 — зведена таблиця за місяцями");
             Console.WriteLine("7 — підсумки за заявками");
-            Console.WriteLine("8 — довідник статусів заявок");
-            Console.WriteLine("9 — заповнити прикладами");
+            if (IsAdmin())
+            {
+                Console.WriteLine("8 — довідник статусів заявок");
+                Console.WriteLine("9 — заповнити прикладами");
+            }
             Console.WriteLine("10 — дослід із кодами символів");
             Console.WriteLine("11 — вийти з облікового запису");
+            Console.WriteLine("12 — змінити пароль");
             Console.WriteLine("0 — вихід");
             Console.Write("Ваш вибір: ");
         }
@@ -200,6 +211,9 @@ namespace RepairService
             bool[] categoryActive, ref int categoryCount, ref int nextCategoryId,
             int capacity)
         {
+            if (!RequireAdmin())
+                return;
+            
             Console.WriteLine("1 — переглянути довідник статусів");
             Console.WriteLine("2 — додати статус");
             Console.WriteLine("3 — вимкнути статус");
@@ -638,6 +652,9 @@ namespace RepairService
             string[] categoryNames, bool[] categoryActive, int categoryCount,
             ref int count, ref int nextId, int capacity)
         {
+            if (!RequireAdmin())
+                return;
+            
             if (count >= capacity || count >= ids.Length)
             {
                 Console.WriteLine("Сховище заявок заповнене.");
@@ -685,6 +702,8 @@ namespace RepairService
             double[] costs, int[] statusIds, int[] categoryIds,
             string[] categoryNames, bool[] categoryActive, int categoryCount, int count)
         {
+            if (!RequireAdmin())
+                return;
             if (count == 0)
             {
                 Console.WriteLine("Сховище порожнє — редагувати нічого.");
@@ -758,6 +777,9 @@ namespace RepairService
             double[] costs, int[] statusIds, int[] categoryIds,
             string[] categoryNames, int categoryCount, ref int count)
         {
+            if (!RequireAdmin())
+                return;
+            
             if (count == 0)
             {
                 Console.WriteLine("Сховище порожнє — видаляти нічого.");
@@ -806,6 +828,8 @@ namespace RepairService
             string[] faults, DateTime[] accepted, DateTime[] delivered,
             double[] costs, int[] statusIds, ref int count, ref int nextId, int capacity)
         {
+            if (!RequireAdmin())
+                return;
             string[] sampleClients =
                 { "Олена Коваль", "Іван Петренко", "Марія Бойко", "Андрій Мельник", "Софія Шевчук", "Денис Павлюк" };
             string[] sampleDevices =
@@ -1277,10 +1301,54 @@ namespace RepairService
                     return i;
                 }
             }
-
-            // Одне повідомлення на обидва випадки: так не видно, які логіни існують.
+            
             Console.WriteLine("Неправильний логін або пароль.");
             return -1;
+        }
+        
+        static bool IsAdmin()
+        {
+            return currentUser >= 0 && roles[currentUser] == RoleAdmin;
+        }
+
+
+        static bool RequireAdmin()
+        {
+            if (IsAdmin())
+                return true;
+
+            Console.WriteLine("Дію дозволено лише адміністратору.");
+            return false;
+        }
+
+        static void ChangePassword()
+        {
+            if (currentUser < 0)
+                return;
+
+            string current = ReadPassword("Поточний пароль: ");
+            if (PasswordHash(current) != hashes[currentUser])
+            {
+                Console.WriteLine("Поточний пароль неправильний.");
+                return;
+            }
+
+            string first = ReadPassword("Новий пароль: ");
+            if (first.Length < 4)
+            {
+                Console.WriteLine("Пароль закороткий.");
+                return;
+            }
+
+            string second = ReadPassword("Повторіть новий пароль: ");
+            if (first != second)
+            {
+                Console.WriteLine("Паролі не збігаються.");
+                return;
+            }
+
+            hashes[currentUser] = PasswordHash(first);
+            Console.WriteLine("Пароль змінено.");
         }
         
         static bool ShowStartMenu()
