@@ -127,6 +127,11 @@ namespace RepairService
                     case "12":
                         ChangePassword();
                         break;
+                    case "13":
+                        if (RequireAdmin())
+                            SaveRecords(ids, clients, devices, faults, accepted,
+                                delivered, costs, statusIds, count);
+                        break;
                     case "0":
                         running = false;
                         break;
@@ -168,6 +173,8 @@ namespace RepairService
             Console.WriteLine("10 — дослід із кодами символів");
             Console.WriteLine("11 — вийти з облікового запису");
             Console.WriteLine("12 — змінити пароль");
+            if (IsAdmin())
+                Console.WriteLine("13 — зберегти дані у файл");
             Console.WriteLine("0 — вихід");
             Console.Write("Ваш вибір: ");
         }
@@ -1169,6 +1176,11 @@ namespace RepairService
                 error = "Допустимі лише літери, пробіли, дефіси й апострофи (мінімум дві літери).";
                 return false;
             }
+            if (value.Contains(";"))
+            {
+                error = "Символ «;» заборонений: ним розділяються поля у файлі.";
+                return false;
+            }
 
             return true;
         }
@@ -1405,6 +1417,39 @@ namespace RepairService
             Console.WriteLine("  " + PathTo("records.txt"));
             Console.WriteLine("  " + PathTo("categories.txt"));
             Console.WriteLine("  " + PathTo("users.txt"));
+        }
+        static bool SaveRecords(int[] ids, string[] clients, string[] devices,
+            string[] faults, DateTime[] accepted, DateTime[] delivered,
+            double[] costs, int[] statusIds, int count)
+        {
+            string path = PathTo("records.txt");
+            
+            string[] lines = new string[count];
+            for (int i = 0; i < count; i++)
+            {
+                string deliveredText = delivered[i] == DateTime.MinValue
+                    ? "-"
+                    : delivered[i].ToString("dd.MM.yyyy", CultureInfo.InvariantCulture);
+                
+                lines[i] = ids[i] + ";" + clients[i] + ";" + devices[i] + ";"
+                           + faults[i] + ";"
+                           + accepted[i].ToString("dd.MM.yyyy", CultureInfo.InvariantCulture) + ";"
+                           + deliveredText + ";"
+                           + costs[i].ToString(CultureInfo.InvariantCulture) + ";"
+                           + statusIds[i];
+            }
+            
+            try
+            {
+                File.WriteAllLines(path, lines, Encoding.UTF8);
+                Console.WriteLine($"Збережено заявок: {count}.");
+                return true;
+            }
+            catch (Exception e)
+            {
+                Console.WriteLine($"Не вдалося зберегти заявки: {e.Message}");
+                return false;
+            }
         }
     }
 }
