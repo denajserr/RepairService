@@ -21,6 +21,8 @@ namespace RepairService
         static int nextUserId = 1;
         
         static int currentUser = -1;
+        static bool unsavedChanges = false;
+        
         static void Main(string[] args)
         {
             Console.OutputEncoding = Encoding.UTF8;
@@ -141,12 +143,13 @@ namespace RepairService
                                 categoryActive, categoryCount);
                         break;
                     case "14":
-                        if (RequireAdmin())
+                        if (RequireAdmin()
+                            && (!unsavedChanges
+                                || AskYesNo("Незбережені зміни буде втрачено. Продовжити?")))
                             LoadAll(ids, clients, devices, faults, accepted, delivered,
                                 costs, statusIds, ref count, ref nextId, Capacity,
                                 categoryIds, categoryNames, categoryActive,
                                 ref categoryCount, ref nextCategoryId, CategoryCapacity);
-                        break;
                         break;
                     case "0":
                         running = false;
@@ -162,6 +165,13 @@ namespace RepairService
                     Console.ReadKey(true);
                     Console.Clear();
                 }
+            }
+
+            if (unsavedChanges && AskYesNo("Є незбережені зміни. Зберегти перед виходом?"))
+            {
+                SaveAll(ids, clients, devices, faults, accepted, delivered,
+                    costs, statusIds, count, categoryIds, categoryNames,
+                    categoryActive, categoryCount);
             }
         }
 
@@ -397,7 +407,8 @@ namespace RepairService
                 Console.WriteLine($"Статус «{categoryNames[index]}» уже вимкнений.");
                 return;
             }
-
+            
+            unsavedChanges = true;
             categoryActive[index] = false;
             Console.WriteLine(
                 $"Статус «{categoryNames[index]}» вимкнено. Запис залишився у довіднику.");
@@ -449,7 +460,8 @@ namespace RepairService
             categoryActive[categoryCount] = true;
             categoryCount++;
             nextCategoryId++;
-
+            
+            unsavedChanges = true;
             Console.WriteLine($"Додано статус «{name}» із кодом №{categoryIds[categoryCount - 1]}.");
         }
 
@@ -722,7 +734,8 @@ namespace RepairService
             statusIds[count] = statusId;
             count++;
             nextId++;
-
+            
+            unsavedChanges = true;
             Console.WriteLine($"Додано заявку №{ids[count - 1]}.");
         }
 
@@ -786,7 +799,8 @@ namespace RepairService
             delivered[index] = newDelivered;
             costs[index] = newCost;
             statusIds[index] = newStatusId;
-
+            
+            unsavedChanges = true;
             Console.WriteLine($"Заявку №{id} оновлено.");
         }
 
@@ -850,6 +864,8 @@ namespace RepairService
             }
 
             count--;
+            
+            unsavedChanges = true;
             Console.WriteLine($"Заявку №{id} видалено. Залишилося записів: {count}.");
         }
 
@@ -900,7 +916,8 @@ namespace RepairService
                 count++;
                 nextId++;
             }
-
+            
+            unsavedChanges = true;
             Console.WriteLine("Додано шість прикладів заявок.");
         }
 
@@ -1316,7 +1333,8 @@ namespace RepairService
             userActive[userCount] = true;
             userCount++;
             nextUserId++;
-
+            
+            unsavedChanges = true;
             Console.WriteLine($"Користувача {login} створено.");
             return true;
         }
@@ -1380,7 +1398,8 @@ namespace RepairService
                 Console.WriteLine("Паролі не збігаються.");
                 return;
             }
-
+            
+            unsavedChanges = true;
             hashes[currentUser] = PasswordHash(first);
             Console.WriteLine("Пароль змінено.");
         }
@@ -1765,7 +1784,11 @@ namespace RepairService
                 costs, statusIds, count) && ok;
             ok = SaveUsers() && ok;
 
+            if (ok)
+                unsavedChanges = false;
+
             Console.WriteLine(ok ? "Усі дані збережено." : "Збережено не все.");
+            
             return ok;
         }
         static void LoadAll(int[] ids, string[] clients, string[] devices,
@@ -1781,6 +1804,14 @@ namespace RepairService
                 costs, statusIds, categoryIds, categoryCount,
                 ref count, ref nextId, capacity);
             LoadUsers();
+
+            unsavedChanges = false;
+        }
+        static bool AskYesNo(string prompt)
+        {
+            Console.Write(prompt + " (так/ні): ");
+            string answer = Console.ReadLine();
+            return string.Equals(answer?.Trim(), "так", StringComparison.OrdinalIgnoreCase);
         }
     }
 }
