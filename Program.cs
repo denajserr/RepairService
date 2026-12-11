@@ -59,6 +59,11 @@ namespace RepairService
                 categoryCount++;
                 nextCategoryId++;
             }
+            
+            LoadRecords(ids, clients, devices, faults, accepted, delivered,
+                costs, statusIds, categoryIds, categoryCount,
+                ref count, ref nextId, Capacity);
+            
             bool running = true;
 
             while (running)
@@ -132,6 +137,12 @@ namespace RepairService
                             SaveRecords(ids, clients, devices, faults, accepted,
                                 delivered, costs, statusIds, count);
                         break;
+                    case "14":
+                        if (RequireAdmin())
+                            LoadRecords(ids, clients, devices, faults, accepted, delivered,
+                                costs, statusIds, categoryIds, categoryCount,
+                                ref count, ref nextId, Capacity);
+                        break;
                     case "0":
                         running = false;
                         break;
@@ -174,7 +185,11 @@ namespace RepairService
             Console.WriteLine("11 — вийти з облікового запису");
             Console.WriteLine("12 — змінити пароль");
             if (IsAdmin())
+            {
                 Console.WriteLine("13 — зберегти дані у файл");
+                Console.WriteLine("14 — завантажити дані з файлу");
+            }
+
             Console.WriteLine("0 — вихід");
             Console.Write("Ваш вибір: ");
         }
@@ -1450,6 +1465,93 @@ namespace RepairService
                 Console.WriteLine($"Не вдалося зберегти заявки: {e.Message}");
                 return false;
             }
+        }
+        static void LoadRecords(int[] ids, string[] clients, string[] devices,
+            string[] faults, DateTime[] accepted, DateTime[] delivered,
+            double[] costs, int[] statusIds, int[] categoryIds, int categoryCount,
+            ref int count, ref int nextId, int capacity)
+        {
+            string path = PathTo("records.txt");
+            
+            if (!File.Exists(path))
+            {
+                Console.WriteLine("Файл records.txt не знайдено, починаємо з порожнього сховища заявок.");
+                return;
+            }
+
+            string[] lines;
+            try
+            {
+                lines = File.ReadAllLines(path, Encoding.UTF8);
+            }
+            catch (Exception e)
+            {
+                Console.WriteLine($"Не вдалося прочитати заявки: {e.Message}");
+                return;
+            }
+            
+            count = 0;
+            nextId = 1;
+            int skipped = 0;
+            
+            for (int i = 0; i < lines.Length; i++)
+            {
+                if (lines[i].Trim().Length == 0)
+                    continue;
+                
+                if (count == capacity || count == ids.Length)
+                {
+                    Console.WriteLine("У файлі більше заявок, ніж вміщає сховище: решту пропущено.");
+                    break;
+                }
+
+                string[] parts = lines[i].Split(';');
+                if (parts.Length != 8)
+                {
+                    skipped++;
+                    continue;
+                }
+
+                int id;
+                int statusId;
+                double cost;
+                DateTime acceptedDate;
+                DateTime deliveredDate = DateTime.MinValue;
+                
+                if (!int.TryParse(parts[0], out id) || id < 1
+                                                    || FindIndexById(ids, count, id) != -1
+                                                    || parts[1].Length == 0 || parts[2].Length == 0 || parts[3].Length == 0
+                                                    || !DateTime.TryParseExact(parts[4], "dd.MM.yyyy",
+                                                        CultureInfo.InvariantCulture, DateTimeStyles.None, out acceptedDate)
+                                                    || (parts[5] != "-" && !DateTime.TryParseExact(parts[5], "dd.MM.yyyy",
+                                                        CultureInfo.InvariantCulture, DateTimeStyles.None, out deliveredDate))
+                                                    || (deliveredDate != DateTime.MinValue && deliveredDate < acceptedDate)
+                                                    || !double.TryParse(parts[6], NumberStyles.Float,
+                                                        CultureInfo.InvariantCulture, out cost)
+                                                    || cost < 0 || cost > 1000000
+                                                    || !int.TryParse(parts[7], out statusId)
+                                                    || FindCategoryIndex(categoryIds, categoryCount, statusId) == -1)
+                {
+                    skipped++;
+                    continue;
+                }
+                ids[count] = id;
+                clients[count] = parts[1];
+                devices[count] = parts[2];
+                faults[count] = parts[3];
+                accepted[count] = acceptedDate;
+                delivered[count] = deliveredDate;
+                costs[count] = cost;
+                statusIds[count] = statusId;
+                count++;
+                
+                if (id >= nextId)
+                    nextId = id + 1;
+            }
+
+            Console.WriteLine($"Завантажено заявок: {count}.");
+            if (skipped > 0)
+                Console.WriteLine($"Пропущено пошкоджених рядків: {skipped}.");
         }
     }
 }
