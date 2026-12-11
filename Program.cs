@@ -26,8 +26,6 @@ namespace RepairService
             Console.OutputEncoding = Encoding.UTF8;
             CultureInfo.CurrentCulture = new CultureInfo("uk-UA");
             PrintDataPaths();
-            
-            CreateFirstAdmin();
 
             // Поля однієї заявки зберігаються в окремих масивах під спільним індексом.
             const int Capacity = 100;
@@ -60,9 +58,13 @@ namespace RepairService
                 nextCategoryId++;
             }
             
-            LoadRecords(ids, clients, devices, faults, accepted, delivered,
-                costs, statusIds, categoryIds, categoryCount,
-                ref count, ref nextId, Capacity);
+
+            LoadAll(ids, clients, devices, faults, accepted, delivered,
+                costs, statusIds, ref count, ref nextId, Capacity,
+                categoryIds, categoryNames, categoryActive,
+                ref categoryCount, ref nextCategoryId, CategoryCapacity);
+            
+            CreateFirstAdmin();
             
             bool running = true;
 
@@ -134,14 +136,17 @@ namespace RepairService
                         break;
                     case "13":
                         if (RequireAdmin())
-                            SaveRecords(ids, clients, devices, faults, accepted,
-                                delivered, costs, statusIds, count);
+                            SaveAll(ids, clients, devices, faults, accepted, delivered,
+                                costs, statusIds, count, categoryIds, categoryNames,
+                                categoryActive, categoryCount);
                         break;
                     case "14":
                         if (RequireAdmin())
-                            LoadRecords(ids, clients, devices, faults, accepted, delivered,
-                                costs, statusIds, categoryIds, categoryCount,
-                                ref count, ref nextId, Capacity);
+                            LoadAll(ids, clients, devices, faults, accepted, delivered,
+                                costs, statusIds, ref count, ref nextId, Capacity,
+                                categoryIds, categoryNames, categoryActive,
+                                ref categoryCount, ref nextCategoryId, CategoryCapacity);
+                        break;
                         break;
                     case "0":
                         running = false;
@@ -186,8 +191,8 @@ namespace RepairService
             Console.WriteLine("12 — змінити пароль");
             if (IsAdmin())
             {
-                Console.WriteLine("13 — зберегти дані у файл");
-                Console.WriteLine("14 — завантажити дані з файлу");
+                Console.WriteLine("13 — зберегти дані у файли");
+                Console.WriteLine("14 — завантажити дані з файлів");
             }
 
             Console.WriteLine("0 — вихід");
@@ -1552,6 +1557,230 @@ namespace RepairService
             Console.WriteLine($"Завантажено заявок: {count}.");
             if (skipped > 0)
                 Console.WriteLine($"Пропущено пошкоджених рядків: {skipped}.");
+        }
+        static bool SaveCategories(int[] categoryIds, string[] categoryNames,
+            bool[] categoryActive, int categoryCount)
+        {
+            string[] lines = new string[categoryCount];
+            for (int i = 0; i < categoryCount; i++)
+            {
+                lines[i] = categoryIds[i] + ";" + categoryNames[i] + ";"
+                           + (categoryActive[i] ? "1" : "0");
+            }
+
+            try
+            {
+                File.WriteAllLines(PathTo("categories.txt"), lines, Encoding.UTF8);
+                Console.WriteLine($"Збережено статусів: {categoryCount}.");
+                return true;
+            }
+            catch (Exception e)
+            {
+                Console.WriteLine($"Не вдалося зберегти довідник: {e.Message}");
+                return false;
+            }
+        }
+
+        static void LoadCategories(int[] categoryIds, string[] categoryNames,
+            bool[] categoryActive, ref int categoryCount, ref int nextCategoryId,
+            int capacity)
+        {
+            string path = PathTo("categories.txt");
+            if (!File.Exists(path))
+            {
+                Console.WriteLine("Файл categories.txt не знайдено, лишаємо стандартні статуси.");
+                return;
+            }
+
+            string[] lines;
+            try
+            {
+                lines = File.ReadAllLines(path, Encoding.UTF8);
+            }
+            catch (Exception e)
+            {
+                Console.WriteLine($"Не вдалося прочитати довідник: {e.Message}");
+                return;
+            }
+
+            categoryCount = 0;
+            nextCategoryId = 1;
+            int skipped = 0;
+
+            for (int i = 0; i < lines.Length; i++)
+            {
+                if (lines[i].Trim().Length == 0)
+                    continue;
+
+                if (categoryCount == capacity || categoryCount == categoryIds.Length)
+                    break;
+
+                string[] parts = lines[i].Split(';');
+                int id;
+                if (parts.Length != 3 || !int.TryParse(parts[0], out id) || id < 1
+                    || FindCategoryIndex(categoryIds, categoryCount, id) != -1
+                    || parts[1].Length == 0
+                    || (parts[2] != "1" && parts[2] != "0"))
+                {
+                    skipped++;
+                    continue;
+                }
+
+                categoryIds[categoryCount] = id;
+                categoryNames[categoryCount] = parts[1];
+                categoryActive[categoryCount] = parts[2] == "1";
+                categoryCount++;
+
+                if (id >= nextCategoryId)
+                    nextCategoryId = id + 1;
+            }
+
+            Console.WriteLine($"Завантажено статусів: {categoryCount}.");
+            if (skipped > 0)
+                Console.WriteLine($"Пропущено пошкоджених рядків довідника: {skipped}.");
+        }
+        
+        static bool SaveUsers()
+        {
+            string[] lines = new string[userCount];
+            for (int i = 0; i < userCount; i++)
+            {
+                // Відбиток пишемо з InvariantCulture, щоб мінус завжди був звичайним.
+                lines[i] = userIds[i] + ";" + logins[i] + ";"
+                           + hashes[i].ToString(CultureInfo.InvariantCulture) + ";"
+                           + fullNames[i] + ";" + roles[i] + ";"
+                           + (userActive[i] ? "1" : "0");
+            }
+
+            try
+            {
+                File.WriteAllLines(PathTo("users.txt"), lines, Encoding.UTF8);
+                Console.WriteLine($"Збережено користувачів: {userCount}.");
+                return true;
+            }
+            catch (Exception e)
+            {
+                Console.WriteLine($"Не вдалося зберегти користувачів: {e.Message}");
+                return false;
+            }
+        }
+        static void LoadUsers()
+        {
+            string path = PathTo("users.txt");
+            if (!File.Exists(path))
+            {
+                Console.WriteLine("Файл users.txt не знайдено, буде створено адміністратора.");
+                return;
+            }
+
+            string[] lines;
+            try
+            {
+                lines = File.ReadAllLines(path, Encoding.UTF8);
+            }
+            catch (Exception e)
+            {
+                Console.WriteLine($"Не вдалося прочитати користувачів: {e.Message}");
+                return;
+            }
+
+            // Після завантаження індекси зміняться, тому запам'ятовуємо, хто увійшов.
+            int signedInId = currentUser >= 0 ? userIds[currentUser] : -1;
+
+            userCount = 0;
+            nextUserId = 1;
+            int skipped = 0;
+            
+            for (int i = 0; i < lines.Length; i++)
+            {
+                if (lines[i].Trim().Length == 0)
+                    continue;
+
+                if (userCount == UserCapacity)
+                    break;
+
+                string[] parts = lines[i].Split(';');
+                int id;
+                int hash;
+                if (parts.Length != 6 || !int.TryParse(parts[0], out id) || id < 1
+                    || parts[1].Length == 0
+                    || !int.TryParse(parts[2], NumberStyles.Integer,
+                        CultureInfo.InvariantCulture, out hash)
+                    || (parts[4] != RoleAdmin && parts[4] != RoleUser)
+                    || (parts[5] != "1" && parts[5] != "0"))
+                {
+                    skipped++;
+                    continue;
+                }
+                bool duplicate = false;
+                for (int j = 0; j < userCount; j++)
+                {
+                    if (userIds[j] == id
+                        || string.Equals(logins[j], parts[1], StringComparison.OrdinalIgnoreCase))
+                        duplicate = true;
+                }
+
+                if (duplicate)
+                {
+                    skipped++;
+                    continue;
+                }
+
+                userIds[userCount] = id;
+                logins[userCount] = parts[1];
+                hashes[userCount] = hash;
+                fullNames[userCount] = parts[3];
+                roles[userCount] = parts[4];
+                userActive[userCount] = parts[5] == "1";
+                userCount++;
+                if (id >= nextUserId)
+                    nextUserId = id + 1;
+            }
+
+            // Повертаємо поточного користувача за номером, а не за старим індексом.
+            currentUser = -1;
+            for (int i = 0; i < userCount; i++)
+            {
+                if (userIds[i] == signedInId)
+                    currentUser = i;
+            }
+
+            if (signedInId != -1 && currentUser == -1)
+                Console.WriteLine("Вашого облікового запису у файлі немає: виконано вихід.");
+
+            Console.WriteLine($"Завантажено користувачів: {userCount}.");
+            if (skipped > 0)
+                Console.WriteLine($"Пропущено пошкоджених рядків користувачів: {skipped}.");
+        }
+        
+        static bool SaveAll(int[] ids, string[] clients, string[] devices,
+            string[] faults, DateTime[] accepted, DateTime[] delivered,
+            double[] costs, int[] statusIds, int count,
+            int[] categoryIds, string[] categoryNames, bool[] categoryActive,
+            int categoryCount)
+        {
+            // Усі три файли пишемо навіть тоді, коли один не вдався.
+            bool ok = SaveCategories(categoryIds, categoryNames, categoryActive, categoryCount);
+            ok = SaveRecords(ids, clients, devices, faults, accepted, delivered,
+                costs, statusIds, count) && ok;
+            ok = SaveUsers() && ok;
+
+            Console.WriteLine(ok ? "Усі дані збережено." : "Збережено не все.");
+            return ok;
+        }
+        static void LoadAll(int[] ids, string[] clients, string[] devices,
+            string[] faults, DateTime[] accepted, DateTime[] delivered,
+            double[] costs, int[] statusIds, ref int count, ref int nextId,
+            int capacity, int[] categoryIds, string[] categoryNames,
+            bool[] categoryActive, ref int categoryCount, ref int nextCategoryId,
+            int categoryCapacity)
+        {
+            LoadCategories(categoryIds, categoryNames, categoryActive,
+                ref categoryCount, ref nextCategoryId, categoryCapacity);
+            LoadRecords(ids, clients, devices, faults, accepted, delivered,
+                costs, statusIds, categoryIds, categoryCount,
+                ref count, ref nextId, capacity);
+            LoadUsers();
         }
     }
 }
