@@ -1,6 +1,7 @@
 using System;
 using System.Globalization;
 using System.Text;
+using System.IO;
 
 namespace RepairService
 {
@@ -24,6 +25,7 @@ namespace RepairService
         {
             Console.OutputEncoding = Encoding.UTF8;
             CultureInfo.CurrentCulture = new CultureInfo("uk-UA");
+            PrintDataPaths();
             
             CreateFirstAdmin();
 
@@ -1391,6 +1393,18 @@ namespace RepairService
             nextUserId = 2;
 
             Console.WriteLine("Створено першого адміністратора: логін admin, пароль admin2026.");
+        }
+        static string PathTo(string name)
+        {
+            return Path.Combine(AppContext.BaseDirectory, name);
+        }
+
+        static void PrintDataPaths()
+        {
+            Console.WriteLine("Файли даних зберігаються тут:");
+            Console.WriteLine("  " + PathTo("records.txt"));
+            Console.WriteLine("  " + PathTo("categories.txt"));
+            Console.WriteLine("  " + PathTo("users.txt"));
         }
     }
 }
