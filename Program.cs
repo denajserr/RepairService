@@ -157,6 +157,12 @@ namespace RepairService
                         ExportCsv(ids, clients, devices, faults, accepted,
                             delivered, costs, statusIds, count);
                         break;
+                    case "16":
+                        if (RequireAdmin())
+                            ImportCsv(ids, clients, devices, faults, accepted, delivered,
+                                costs, statusIds, categoryIds, categoryCount,
+                                ref count, ref nextId, Capacity);
+                        break;
                     case "0":
                         running = false;
                         break;
@@ -211,6 +217,8 @@ namespace RepairService
                 Console.WriteLine("14 — завантажити дані з файлів");
             }
             Console.WriteLine("15 — експорт у CSV");
+            if (IsAdmin())
+                Console.WriteLine("16 — імпорт із CSV");
             Console.WriteLine("0 — вихід");
             Console.Write("Ваш вибір: ");
         }
@@ -1889,6 +1897,235 @@ namespace RepairService
                 Console.WriteLine("Не вдалося записати файл: " + e.Message);
                 Console.WriteLine("Можливо, файл відкритий в Excel або іншій програмі.");
             }
+        }
+        static string[] ReadCsvLines(string path)
+        {
+            try
+            {
+                return File.ReadAllLines(path, Encoding.UTF8);
+            }
+            catch (FileNotFoundException)
+            {
+                Console.WriteLine("Файл не знайдено: " + path);
+            }
+            catch (DirectoryNotFoundException)
+            {
+                Console.WriteLine("Не вдалося прочитати: такої папки немає.");
+            }
+            catch (UnauthorizedAccessException)
+            {
+                Console.WriteLine("Немає прав на читання цього файлу.");
+            }
+            catch (IOException e)
+            {
+                Console.WriteLine("Не вдалося прочитати файл: " + e.Message);
+                Console.WriteLine("Можливо, файл відкритий в Excel або іншій програмі.");
+            }
+
+            return null;
+        }
+        static int SplitCsvLine(string line, string[] fields)
+        {
+            int n = 0;
+            string current = "";
+            bool inQuotes = false;
+
+            for (int i = 0; i < line.Length; i++)
+            {
+                char c = line[i];
+
+                if (inQuotes)
+                {
+                    if (c == '"')
+                    {
+                        // Два лапки підряд всередині лапок — одна буквальна.
+                        if (i + 1 < line.Length && line[i + 1] == '"')
+                        {
+                            current += '"';
+                            i++;
+                        }
+                        else
+                        {
+                            inQuotes = false;
+                        }
+                    }
+                    else
+                    {
+                        current += c;
+                    }
+                }
+                else if (c == '"')
+                {
+                    inQuotes = true;
+                }
+                else if (c == Separator[0])
+                {
+                    if (n < fields.Length)
+                        fields[n] = current;
+                    n++;
+                    current = "";
+                }
+                else
+                {
+                    current += c;
+                }
+            }
+
+            if (inQuotes)
+                return -1;
+
+            if (n < fields.Length)
+                fields[n] = current;
+
+            return n + 1;
+        }
+        static void Reject(int[] lineNumbers, string[] reasons, ref int rejected,
+            int lineNumber, string reason)
+        {
+            if (rejected < lineNumbers.Length)
+            {
+                lineNumbers[rejected] = lineNumber;
+                reasons[rejected] = reason;
+            }
+
+            rejected++;
+        }
+        static void ImportCsv(int[] ids, string[] clients, string[] devices,
+            string[] faults, DateTime[] accepted, DateTime[] delivered,
+            double[] costs, int[] statusIds, int[] categoryIds, int categoryCount,
+            ref int count, ref int nextId, int capacity)
+        {
+            // Поки лише додавання до наявних; режим заміни з'явиться в частині 5.
+            bool replace = false;
+
+            string path = AskCsvPath();
+            string[] lines = ReadCsvLines(path);
+            if (lines == null)
+                return;
+
+            // Тимчасові масиви: у сховище нічого не потрапить, доки файл не розібрано.
+            int[] newIds = new int[capacity];
+            string[] newClients = new string[capacity];
+            string[] newDevices = new string[capacity];
+            string[] newFaults = new string[capacity];
+            DateTime[] newAccepted = new DateTime[capacity];
+            DateTime[] newDelivered = new DateTime[capacity];
+            double[] newCosts = new double[capacity];
+            int[] newStatusIds = new int[capacity];
+            int newCount = 0;
+            
+            int read = 0;
+            int rejected = 0;
+            int overflow = 0;
+            int[] rejectedLines = new int[RejectLimit];
+            string[] rejectedReasons = new string[RejectLimit];
+
+            // У режимі заміни старі записи зникнуть, тож зі старими не звіряємо.
+            int existing = replace ? 0 : count;
+            string[] fields = new string[20];
+
+            for (int i = 0; i < lines.Length; i++)
+            {
+                int lineNumber = i + 1;
+
+                if (lines[i].Trim().Length == 0)
+                    continue;
+
+                int fieldCount = SplitCsvLine(lines[i], fields);
+
+                // Заголовок: перше поле першого рядка не є числом.
+                if (i == 0 && fieldCount >= 1 && !int.TryParse(fields[0].Trim(), out _))
+                    continue;
+
+                read++;
+
+                string reason = "";
+                string error = "";
+                int id = 0;
+                int statusId = 0;
+                double cost = 0;
+                DateTime acceptedDate = DateTime.MinValue;
+                DateTime deliveredDate = DateTime.MinValue;
+                
+                if (fieldCount == -1)
+                    reason = "незакриті лапки";
+                else if (fieldCount != 8)
+                    reason = $"полів {fieldCount} замість 8";
+                else if (!int.TryParse(fields[0].Trim(), NumberStyles.Integer, 
+                             CultureInfo.InvariantCulture, out id) || id < 1)
+                    reason = $"«{fields[0]}» не є додатним номером";
+                else if (FindIndexById(ids, existing, id) != -1)
+                    reason = $"номер {id} уже є у сховищі";
+                else if (FindIndexById(newIds, newCount, id) != -1)
+                    reason = $"номер {id} повторюється у файлі";
+                else if (!IsValidText(Normalize(fields[1]), 2, 60, true, out error))
+                    reason = "клієнт: " + error;
+                else if (!IsValidText(Normalize(fields[2]), 2, 50, false, out error))
+                    reason = "пристрій: " + error;
+                else if (!IsValidText(Normalize(fields[3]), 3, 80, false, out error))
+                    reason = "несправність: " + error;
+                else if (!DateTime.TryParseExact(fields[4].Trim(), "dd.MM.yyyy",
+                             CultureInfo.InvariantCulture, DateTimeStyles.None, out acceptedDate))
+                    reason = $"дата прийому «{fields[4]}» не існує або має не той формат";
+                else if (fields[5].Trim().Length > 0
+                         && !DateTime.TryParseExact(fields[5].Trim(), "dd.MM.yyyy",
+                             CultureInfo.InvariantCulture, DateTimeStyles.None, out deliveredDate))
+                    reason = $"дата видачі «{fields[5]}» не існує або має не той формат";
+                else if (deliveredDate != DateTime.MinValue && deliveredDate < acceptedDate)
+                    reason = "дата видачі раніша за дату прийому";
+                else if (!double.TryParse(fields[6].Trim(), NumberStyles.Float,
+                             CultureInfo.InvariantCulture, out cost) || cost < 0 || cost > 1000000)
+                    reason = $"вартість «{fields[6]}» некоректна";
+                else if (!int.TryParse(fields[7].Trim(), NumberStyles.Integer,
+                             CultureInfo.InvariantCulture, out statusId)
+                         || FindCategoryIndex(categoryIds, categoryCount, statusId) == -1)
+                    reason = $"код статусу «{fields[7]}» відсутній у довіднику";
+                
+                if (reason.Length > 0)
+                {
+                    Reject(rejectedLines, rejectedReasons, ref rejected, lineNumber, reason);
+                    continue;
+                }
+
+                // Тимчасове сховище заповнене: цей рядок коректний, але місця немає.
+                if (newCount == capacity)
+                {
+                    overflow++;
+                    continue;
+                }
+                
+                newIds[newCount] = id;
+                newClients[newCount] = Normalize(fields[1]);
+                newDevices[newCount] = Normalize(fields[2]);
+                newFaults[newCount] = Normalize(fields[3]);
+                newAccepted[newCount] = acceptedDate;
+                newDelivered[newCount] = deliveredDate;
+                newCosts[newCount] = cost;
+                newStatusIds[newCount] = statusId;
+                newCount++;
+            }
+            int free = capacity - count;
+            int fit = newCount < free ? newCount : free;
+            for (int i = 0; i < fit; i++)
+            {
+                ids[count] = newIds[i];
+                clients[count] = newClients[i];
+                devices[count] = newDevices[i];
+                faults[count] = newFaults[i];
+                accepted[count] = newAccepted[i];
+                delivered[count] = newDelivered[i];
+                costs[count] = newCosts[i];
+                statusIds[count] = newStatusIds[i];
+                count++;
+
+                if (newIds[i] >= nextId)
+                    nextId = newIds[i] + 1;
+            }
+
+            if (fit > 0)
+                unsavedChanges = true;
+
+            Console.WriteLine($"Прочитано рядків: {read}. Прийнято: {fit}. Відкинуто: {rejected}.");
         }
     }
 }
