@@ -1995,15 +1995,22 @@ namespace RepairService
             double[] costs, int[] statusIds, int[] categoryIds, int categoryCount,
             ref int count, ref int nextId, int capacity)
         {
-            // Поки лише додавання до наявних; режим заміни з'явиться в частині 5.
-            bool replace = false;
+            Console.WriteLine("1 — додати прочитане до наявних записів");
+            Console.WriteLine("2 — замінити прочитаним усе сховище");
+            bool replace = ReadInt("Режим імпорту: ", 1, 2) == 2;
+
+            if (replace && count > 0
+                        && !AskYesNo($"Усі наявні записи ({count}) буде замінено. Продовжити?"))
+            {
+                Console.WriteLine("Імпорт скасовано.");
+                return;
+            }
 
             string path = AskCsvPath();
             string[] lines = ReadCsvLines(path);
             if (lines == null)
                 return;
-
-            // Тимчасові масиви: у сховище нічого не потрапить, доки файл не розібрано.
+            
             int[] newIds = new int[capacity];
             string[] newClients = new string[capacity];
             string[] newDevices = new string[capacity];
@@ -2019,8 +2026,7 @@ namespace RepairService
             int overflow = 0;
             int[] rejectedLines = new int[RejectLimit];
             string[] rejectedReasons = new string[RejectLimit];
-
-            // У режимі заміни старі записи зникнуть, тож зі старими не звіряємо.
+            
             int existing = replace ? 0 : count;
             string[] fields = new string[20];
 
@@ -2032,8 +2038,7 @@ namespace RepairService
                     continue;
 
                 int fieldCount = SplitCsvLine(lines[i], fields);
-
-                // Заголовок: перше поле першого рядка не є числом.
+                
                 if (i == 0 && fieldCount >= 1 && !int.TryParse(fields[0].Trim(), out _))
                     continue;
 
@@ -2086,8 +2091,7 @@ namespace RepairService
                     Reject(rejectedLines, rejectedReasons, ref rejected, lineNumber, reason);
                     continue;
                 }
-
-                // Тимчасове сховище заповнене: цей рядок коректний, але місця немає.
+                
                 if (newCount == capacity)
                 {
                     overflow++;
@@ -2103,6 +2107,19 @@ namespace RepairService
                 newCosts[newCount] = cost;
                 newStatusIds[newCount] = statusId;
                 newCount++;
+            }
+            
+            if (replace && newCount == 0)
+            {
+                PrintImportReport(read, 0, rejected, rejectedLines, rejectedReasons, overflow);
+                Console.WriteLine("Жодного коректного запису: наявні дані не змінено.");
+                return;
+            }
+            
+            if (replace)
+            {
+                count = 0;
+                nextId = 1;
             }
             int free = capacity - count;
             int fit = newCount < free ? newCount : free;
@@ -2122,20 +2139,25 @@ namespace RepairService
                     nextId = newIds[i] + 1;
             }
 
-            if (fit > 0)
+            if (fit > 0 || replace)
                 unsavedChanges = true;
+            
+            int notFit = overflow + (newCount - fit);
 
-            PrintImportReport(read, fit, rejected, rejectedLines, rejectedReasons);
+            Console.WriteLine(replace ? "Режим: заміна сховища." : "Режим: додавання до наявних.");
+            PrintImportReport(read, fit, rejected, rejectedLines, rejectedReasons, notFit);
         }
 
         static void PrintImportReport(int read, int accepted, int rejected,
-            int[] rejectedLines, string[] rejectedReasons)
+            int[] rejectedLines, string[] rejectedReasons, int notFit)
         {
             Console.WriteLine($"Прочитано рядків: {read}");
             Console.WriteLine($"Прийнято: {accepted}");
             Console.WriteLine($"Відкинуто: {rejected}");
 
-            // У масивах лише перші RejectLimit причин.
+            if (notFit > 0)
+                Console.WriteLine($"Не вмістилося у сховище: {notFit}");
+            
             int shown = rejected < rejectedLines.Length ? rejected : rejectedLines.Length;
             for (int i = 0; i < shown; i++)
                 Console.WriteLine($"  рядок {rejectedLines[i]}: {rejectedReasons[i]}");
