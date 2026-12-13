@@ -2125,7 +2125,23 @@ namespace RepairService
             if (fit > 0)
                 unsavedChanges = true;
 
-            Console.WriteLine($"Прочитано рядків: {read}. Прийнято: {fit}. Відкинуто: {rejected}.");
+            PrintImportReport(read, fit, rejected, rejectedLines, rejectedReasons);
+        }
+
+        static void PrintImportReport(int read, int accepted, int rejected,
+            int[] rejectedLines, string[] rejectedReasons)
+        {
+            Console.WriteLine($"Прочитано рядків: {read}");
+            Console.WriteLine($"Прийнято: {accepted}");
+            Console.WriteLine($"Відкинуто: {rejected}");
+
+            // У масивах лише перші RejectLimit причин.
+            int shown = rejected < rejectedLines.Length ? rejected : rejectedLines.Length;
+            for (int i = 0; i < shown; i++)
+                Console.WriteLine($"  рядок {rejectedLines[i]}: {rejectedReasons[i]}");
+
+            if (rejected > shown)
+                Console.WriteLine($"  ...і ще {rejected - shown} рядків (список обмежено {shown}).");
         }
     }
 }
