@@ -7,6 +7,8 @@ namespace RepairService
 {
     internal class Program
     {
+        const string Separator = ",";
+        const int RejectLimit = 50;
         const int UserCapacity = 50;
         const string RoleAdmin = "адміністратор";
         const string RoleUser = "користувач";
@@ -1812,6 +1814,20 @@ namespace RepairService
             Console.Write(prompt + " (так/ні): ");
             string answer = Console.ReadLine();
             return string.Equals(answer?.Trim(), "так", StringComparison.OrdinalIgnoreCase);
+        }
+        static string Escape(string value)
+        {
+            if (value == null)
+                return "";
+
+            bool needQuotes = value.Contains(Separator)
+                              || value.Contains("\"")
+                              || value.Contains("\n");
+
+            if (!needQuotes)
+                return value;
+            
+            return "\"" + value.Replace("\"", "\"\"") + "\"";
         }
     }
 }
