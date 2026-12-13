@@ -153,6 +153,10 @@ namespace RepairService
                                 categoryIds, categoryNames, categoryActive,
                                 ref categoryCount, ref nextCategoryId, CategoryCapacity);
                         break;
+                    case "15":
+                        ExportCsv(ids, clients, devices, faults, accepted,
+                            delivered, costs, statusIds, count);
+                        break;
                     case "0":
                         running = false;
                         break;
@@ -206,7 +210,7 @@ namespace RepairService
                 Console.WriteLine("13 — зберегти дані у файли");
                 Console.WriteLine("14 — завантажити дані з файлів");
             }
-
+            Console.WriteLine("15 — експорт у CSV");
             Console.WriteLine("0 — вихід");
             Console.Write("Ваш вибір: ");
         }
@@ -1828,6 +1832,63 @@ namespace RepairService
                 return value;
             
             return "\"" + value.Replace("\"", "\"\"") + "\"";
+        }
+        static string AskCsvPath()
+        {
+            Console.Write("Ім'я CSV-файлу (Enter — records.csv): ");
+            string name = Normalize(Console.ReadLine());
+            if (name.Length == 0)
+                name = "records.csv";
+
+            return PathTo(name);
+        }
+        
+        static void ExportCsv(int[] ids, string[] clients, string[] devices,
+            string[] faults, DateTime[] accepted, DateTime[] delivered,
+            double[] costs, int[] statusIds, int count)
+        {
+            string path = AskCsvPath();
+            
+            string[] lines = new string[count + 1];
+            lines[0] = string.Join(Separator, "Номер", "Клієнт", "Пристрій",
+                "Несправність", "Прийнято", "Видано", "Вартість", "Статус");
+
+            for (int i = 0; i < count; i++)
+            {
+                string deliveredText = delivered[i] == DateTime.MinValue
+                    ? ""
+                    : delivered[i].ToString("dd.MM.yyyy", CultureInfo.InvariantCulture);
+                
+                lines[i + 1] = string.Join(Separator,
+                    ids[i].ToString(CultureInfo.InvariantCulture),
+                    Escape(clients[i]),
+                    Escape(devices[i]),
+                    Escape(faults[i]),
+                    accepted[i].ToString("dd.MM.yyyy", CultureInfo.InvariantCulture),
+                    deliveredText,
+                    costs[i].ToString("F2", CultureInfo.InvariantCulture),
+                    statusIds[i].ToString(CultureInfo.InvariantCulture));
+            }
+            try
+            {
+                File.WriteAllLines(path, lines, Encoding.UTF8);
+                Console.WriteLine($"Вивантажено записів: {count}");
+                Console.WriteLine($"Файл: {path}");
+            }
+            catch (DirectoryNotFoundException)
+            {
+                Console.WriteLine("Не вдалося записати: такої папки немає.");
+            }
+            catch (UnauthorizedAccessException)
+            {
+                Console.WriteLine("Немає прав на запис у цей файл або папку, "
+                                  + "або файл призначений лише для читання.");
+            }
+            catch (IOException e)
+            {
+                Console.WriteLine("Не вдалося записати файл: " + e.Message);
+                Console.WriteLine("Можливо, файл відкритий в Excel або іншій програмі.");
+            }
         }
     }
 }
