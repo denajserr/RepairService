@@ -1156,9 +1156,15 @@ namespace RepairService
 
                 if (DateTime.TryParseExact(input, "dd.MM.yyyy",
                         CultureInfo.InvariantCulture, DateTimeStyles.None, out DateTime date))
-                    return date;
+                {
+                    if (date <= DateTime.Today)
+                        return date;
 
-                Console.WriteLine("Введіть дату у форматі дд.мм.рррр.");
+                    Console.WriteLine("Дата не може бути в майбутньому.");
+                    continue;
+                }
+
+                Console.WriteLine("Такої дати не існує або формат не дд.мм.рррр.");
             }
         }
 
