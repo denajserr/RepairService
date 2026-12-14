@@ -1193,7 +1193,9 @@ namespace RepairService
                 if (int.TryParse(input, out int value) && value >= min && value <= max)
                     return value;
 
-                Console.WriteLine($"Введіть ціле число від {min} до {max}.");
+                Console.WriteLine(max == int.MaxValue
+                    ? $"Введіть ціле число, не менше {min}."
+                    : $"Введіть ціле число від {min} до {max}.");
             }
         }
         static bool LooksLikeName(string value)
