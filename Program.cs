@@ -1099,14 +1099,22 @@ namespace RepairService
             {
                 Console.Write(prompt);
                 string input = Console.ReadLine();
+
                 if (string.IsNullOrWhiteSpace(input))
                     return currentValue;
 
                 if (DateTime.TryParseExact(input, "dd.MM.yyyy",
-                        CultureInfo.InvariantCulture, DateTimeStyles.None, out DateTime date))
-                    return date;
+                        CultureInfo.InvariantCulture,
+                        DateTimeStyles.None, out DateTime date))
+                {
+                    if (date <= DateTime.Today)
+                        return date;
 
-                Console.WriteLine("Введіть дату у форматі дд.мм.рррр або натисніть Enter.");
+                    Console.WriteLine("Дата не може бути в майбутньому.");
+                    continue;
+                }
+
+                Console.WriteLine("Такої дати не існує або формат не дд.мм.рррр.");
             }
         }
 
