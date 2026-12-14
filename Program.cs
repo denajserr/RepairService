@@ -80,8 +80,7 @@ namespace RepairService
                     running = ShowStartMenu();
                     continue;
                 }
-
-                ShowMenu(count, nextId);
+                
                 ShowMenu(count, nextId);
                 string choice = Console.ReadLine();
                 Console.WriteLine();

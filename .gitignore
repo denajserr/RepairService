@@ -1,0 +1,38 @@
+# JetBrains Rider / IntelliJ-based IDE files
+.idea/
+.shelf/
+workspace.xml
+modules.xml
+contentModel.xml
+projectSettingsUpdater.xml
+httpRequests/
+queries/
+dataSources/
+dataSources.local.xml
+*.sln.iml
+
+# .NET build files
+bin/
+obj/
+[Bb]uild/
+[Rr]elease/
+[Dd]ebug/
+
+# User-specific / temporary .NET & editor files
+*.user
+*.suo
+*.userosscache
+*.sln.docstates
+*.DotSettings.user
+*.tmp
+*.tmp_proj
+*~
+*.*~
+
+# Visual Studio
+.vs/
+
+# OS files
+.DS_Store
+Thumbs.db
+Desktop.ini
